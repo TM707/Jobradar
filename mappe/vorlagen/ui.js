@@ -36,18 +36,51 @@ const SYMBOLE = {
   glocke: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   archiv: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   kreis: '<circle cx="12" cy="12" r="9" stroke-dasharray="42 15"/>',
+  hochladen: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  muenze: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  bild: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  ziel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  start: '<path d="M5 3l14 9-14 9z"/>',
+  zauber: '<path d="M4 20L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M9 4.5l.8 1.7L11.5 7l-1.7.8L9 9.5l-.8-1.7L6.5 7l1.7-.8z"/>',
 };
 const icon = (name, extra = '') => `<svg class="i ${extra}" viewBox="0 0 24 24" aria-hidden="true">${SYMBOLE[name] || ''}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* Kopfzeile mit den drei Bereichen. basis = '' (über den Server) oder 'http://localhost:PORT' (als Datei geöffnet). */
 function uiKopf(aktiv, basis = '') {
-  const nav = [['stellen', '/', 'liste', 'Stellen'], ['mappen', '/mappe', 'mappe', 'Mappen'], ['stammdaten', '/mappe/stammdaten', 'person', 'Stammdaten']];
+  const nav = [['stellen', '/', 'liste', 'Stellen'], ['mappen', '/mappe', 'mappe', 'Mappen'], ['stammdaten', '/mappe/stammdaten', 'person', 'Stammdaten'], ['einrichtung', '/start', 'ziel', 'Einrichtung']];
   document.getElementById('kopf').innerHTML = `<div class="kopf-innen"><div class="kopf-zeile">
     <a class="marke" href="${basis}/">${icon('radar')}Jobradar</a>
     <nav class="hauptnav" aria-label="Bereiche">${nav.map(([k, href, i, name]) =>
       `<a href="${basis}${href}"${k === aktiv ? ' aria-current="page"' : ''}>${icon(i)}<span>${name}</span></a>`).join('')}</nav>
+    <details class="kosten" id="kosten" hidden><summary title="KI-Verbrauch">${icon('muenze')}<span id="kosten_kurz">–</span></summary><div class="kosten-panel" id="kosten_panel"></div></details>
     <div class="kopf-rechts" id="kopf_rechts"></div></div><div id="kopf_unten"></div></div>`;
+  kostenLaden(basis);
+  setInterval(() => kostenLaden(basis), 60000);
+  document.addEventListener('click', e => { const k = document.getElementById('kosten'); if (k && k.open && !k.contains(e.target)) k.open = false; });
+}
+
+/* Kostenzähler: was die KI-Aufrufe dieses Werkzeugs (laut Claude Code) diesen Monat und insgesamt gekostet haben. */
+const dollar = (x, stellen = 2) => (Number(x) || 0).toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen }) + ' $';
+async function kostenLaden(basis = '') {
+  const box = document.getElementById('kosten'); if (!box) return;
+  let k; try { const r = await fetch(basis + '/api/kosten'); if (!r.ok) return; k = await r.json(); } catch (e) { return; }
+  box.hidden = false;
+  if (/[?&]kosten=offen/.test(location.search)) box.open = true;  // für Bildschirmfotos der Doku
+  const monatName = new Date().toLocaleDateString('de-DE', { month: 'long' });
+  const anteil = k.budget_monat ? k.monat / k.budget_monat : 0;
+  box.classList.toggle('warn', anteil >= .8 && anteil < 1); box.classList.toggle('ueber', anteil >= 1);
+  document.getElementById('kosten_kurz').innerHTML = `<b>${dollar(k.monat)}</b><span class="kosten-rest"> im ${monatName}</span>`;
+  const max = Math.max(...k.letzte.map(x => x.usd), k.budget_monat || 0, 0.01);
+  const zwMax = Math.max(...k.zwecke.map(x => x.usd), 0.01);
+  document.getElementById('kosten_panel').innerHTML = `
+    <div class="kosten-zahlen"><div><span>Diesen Monat</span><b>${dollar(k.monat)}</b>${k.budget_monat ? `<small>von ${dollar(k.budget_monat, 0)} Budget</small>` : ''}</div>
+      <div><span>Gesamt bisher</span><b>${dollar(k.gesamt)}</b><small>${k.aufrufe} Aufruf${k.aufrufe === 1 ? '' : 'e'}</small></div></div>
+    ${k.budget_monat ? `<div class="messlatte ${anteil >= 1 ? 'fehler' : anteil >= .8 ? 'warn' : ''}"><span class="ist" style="width:${Math.min(100, anteil * 100)}%"></span></div>` : ''}
+    <div class="kosten-titel">Letzte Monate</div>
+    <div class="kosten-saeulen">${k.letzte.map(x => `<div title="${x.monat}: ${dollar(x.usd)}"><i style="height:${Math.max(2, x.usd / max * 100)}%"></i><span>${new Date(x.monat + '-15').toLocaleDateString('de-DE', { month: 'short' }).replace('.', '')}</span></div>`).join('')}</div>
+    ${k.zwecke.length ? `<div class="kosten-titel">Wofür im ${monatName}</div>${k.zwecke.map(z => `<div class="kosten-zweck"><span>${esc(z.name)}</span><span class="bahn"><i style="width:${Math.max(3, z.usd / zwMax * 100)}%"></i></span><b>${dollar(z.usd)}</b></div>`).join('')}` : ''}
+    <p class="kosten-hinweis">Beträge laut Claude Code. Mit Pro oder Max zahlst du über dein Abo; dann zeigt der Betrag den API-Gegenwert, also wie viel Kontingent verbraucht wurde. Läufe über geplante Aufgaben der Desktop-App fehlen hier.${k.budget_monat ? '' : ' Ein Monatsbudget setzt du in config.toml unter [ki] budget_monat_usd.'}</p>`;
 }
 
 /* Kurze Meldung unten, optional mit einer Aktion (z. B. „Rückgängig“). */

@@ -13,6 +13,9 @@ chrome = ""                    # leer = automatisch suchen (Chrome, Chromium, Ed
 
 [ki]
 modell = "opus"                # Modell für "Neu entwerfen lassen" über das claude-CLI (opus, sonnet, …)
+budget_monat_usd = 0           # Monatsbudget für den Kostenzähler oben (API-Gegenwert in $); 0 = keins
+max_usd_einrichtung = 3        # Obergrenze für einmal "Unterlagen auswerten" in der Einrichtung (/start)
+# max_usd_je_aufruf = 2        # optionale Obergrenze für jeden anderen KI-Aufruf (Entwürfe, erster Lauf)
 
 [suche]
 tage = 3                       # nur Anzeigen der letzten n Tage (für "jobradar.py fetch" ohne Zahl)

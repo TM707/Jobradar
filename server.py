@@ -19,6 +19,7 @@ from gemeinsam import ROOT, einrichten, port, utf8_ausgabe
 STATUS = ROOT / "data" / "status.json"
 LOCK = threading.Lock()
 MAPPE = ROOT / "mappe" / "mappe.py"
+EINRICHTUNG = ROOT / "einrichtung.py"
 ARCHIV_PY = ROOT / "archiv.py"
 ARCHIV = ROOT / "data" / "ausschreibungen"
 ARCHIV_DATEIEN = {"ausschreibung.pdf": "application/pdf", "text.txt": "text/plain; charset=utf-8",
@@ -60,6 +61,24 @@ def mappe_weiche(handler):
         return True
 
 
+def einrichtung_weiche(handler):
+    """Reicht /start (Einrichtung), /api/einrichtung/… und /api/kosten an einrichtung.py weiter (frisch geladen wie die Mappe)."""
+    p = handler.path.split("?")[0]
+    if not (p == "/start" or p.startswith("/start/") or p.startswith("/api/einrichtung") or p == "/api/kosten"):
+        return False
+    try:
+        spec = importlib.util.spec_from_file_location("einrichtung_live", EINRICHTUNG)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if mod.handle(handler):
+            return True
+        handler._json(404, {"fehler": "unbekannt"})
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        handler._json(500, {"fehler": "einrichtung.py hat einen Fehler, siehe Server-Ausgabe"})
+    return True
+
+
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT / "web"), **kw)
@@ -80,7 +99,7 @@ class H(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
-        if mappe_weiche(self):
+        if mappe_weiche(self) or einrichtung_weiche(self):
             return None
         if self.path.startswith("/api/status"):
             return self._json(200, json.loads(STATUS.read_text(encoding="utf-8")) if STATUS.exists() else {})
@@ -108,7 +127,7 @@ class H(SimpleHTTPRequestHandler):
         return None
 
     def do_POST(self):
-        if mappe_weiche(self):
+        if mappe_weiche(self) or einrichtung_weiche(self):
             return None
         if not self.path.startswith("/api/status"):
             return self._json(404, {})
@@ -136,14 +155,14 @@ class H(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     utf8_ausgabe()
-    einrichten()
+    erster_start = "config.toml" in einrichten()
     import jobradar
     jobradar.render()  # bei jedem Start neu bauen, damit Änderungen an Vorlage und Daten sofort sichtbar sind
     p = port()
     srv = ThreadingHTTPServer(("127.0.0.1", p), H)
     print(f"Jobradar läuft: http://localhost:{p}/  (Mappe: http://localhost:{p}/mappe) – beenden mit Strg+C", flush=True)
     if "--oeffnen" in sys.argv:
-        webbrowser.open(f"http://localhost:{p}/")
+        webbrowser.open(f"http://localhost:{p}/{'start' if erster_start else ''}")  # beim ersten Start gleich zur Einrichtung
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

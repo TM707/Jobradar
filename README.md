@@ -19,6 +19,26 @@ Alles läuft auf deinem Rechner (`http://localhost:8765`). Es gibt keinen Server
 
 Alle Bilder zeigen erfundene Beispieldaten („Max Mustermann“). Du bekommst sie mit `python tools/demo_daten.py` auf den eigenen Rechner.
 
+### Einrichtung: aus deinen Unterlagen in zehn Minuten startklar
+
+![Einrichtung, Schritt 1: Unterlagen hochladen](docs/screenshots/einrichtung-unterlagen.png)
+
+1. **Unterlagen hochladen:** Lebenslauf, alte Anschreiben, Zeugnisse, Zertifikate (PDF, Word, OpenDocument, Text, Foto).
+   Text wird sofort lokal ausgelesen, die Art jeder Datei erkannt. **Das Bewerbungsfoto wird automatisch aus dem
+   Lebenslauf-PDF oder der Word-Datei ausgeschnitten**; du legst nur noch den Ausschnitt fest (Format wie im Lebenslauf).
+2. **Auswerten lassen:** Claude liest alles nach [EINRICHTUNG.md](EINRICHTUNG.md) und schlägt vor: Stammdaten, belegte
+   Erfolge, deinen Ton aus alten Anschreiben, passende Rollen und Stichworte. Was die Unterlagen nicht beantworten,
+   kommt als offene Frage zurück. Erfunden wird nichts.
+3. **Über dich:** Vorschlag prüfen, Fakten ab- oder anhaken, übernehmen. Zeugnisse werden Anhänge im Gesamt-PDF.
+4. **Suche:** Rollen als Chips (Vorschläge mit einem Klick dazu), Ort mit Umkreis, Remote deutschlandweit, Homeoffice-Anteil
+   und Bürotage, Gehaltsrahmen, Stufe, Sprache, Festanstellung, was nie passt, Quellen. Rechts siehst du live,
+   wie gesucht wird. Gespeichert wird in `config.toml` und `profil.md`, die vorige Fassung bleibt als Sicherung.
+
+![Einrichtung, Schritt 4: Suche festlegen](docs/screenshots/einrichtung-suche.png)
+
+Danach startet ein Klick den ersten Lauf. Die Einrichtung lässt sich jederzeit wieder öffnen (`/start`), etwa nach dem
+nächsten Jobwechsel mit dem neuen Zeugnis.
+
 ### Jeden Morgen: was heute zählt
 
 - **Tagesübersicht** mit einem Fazit in zwei Sätzen und den Zahlen des Tages. Die Tagesleiste zeigt je Treffer einen Punkt,
@@ -62,6 +82,14 @@ Dein Lebenslauf an einer Stelle, mit Sprungmarken für jeden Abschnitt. Unter **
 behauptet werden darf, und nichts anderes landet in einem Anschreiben. Trag neue Erfolge ein, sobald sie passieren.
 So ist alles da, wenn du dich in ein paar Jahren wieder umsiehst.
 
+### Kostenzähler
+
+![Kostenzähler in der Kopfzeile](docs/screenshots/kosten.png)
+
+Oben auf jeder Seite steht, was die KI diesen Monat gekostet hat; aufgeklappt auch gesamt, die letzten Monate und wofür
+(täglicher Lauf, Anschreiben-Entwürfe, Einrichtung). Erfasst wird jeder Aufruf, den der Jobradar selbst startet,
+mit dem Betrag, den Claude Code meldet. Mit einem Monatsbudget färbt sich der Zähler, bevor es knapp wird.
+
 ### Hell, dunkel, schmal
 
 | Dunkelmodus (folgt dem System) | Schmales Fenster |
@@ -74,13 +102,17 @@ So ist alles da, wenn du dich in ein paar Jahren wieder umsiehst.
 jobradar.py        Stellen sammeln (fetch) und Übersicht bauen (render)
 server.py          lokaler Webserver, Markierungen, Weiche zur Mappe
 archiv.py          Ausschreibungen sichern
+einrichtung.py     Einrichtung (/start): Unterlagen auslesen, Foto ausschneiden, Vorschlag übernehmen, Suche schreiben
+kosten.py          KI-Verbrauch erfassen (data/kosten.jsonl) und für den Zähler zusammenfassen
 gemeinsam.py       Konfiguration, Chrome/Edge- und Claude-Suche
 template.html      Oberfläche des Jobradars
 TAGESLAUF.md       Anleitung für den täglichen Claude-Lauf
+EINRICHTUNG.md     Anleitung für Claude: Unterlagen auswerten
 config.example.toml, profil.example.md   Vorlagen für deine Einstellungen
 mappe/             Bewerbungsmappe (mappe.py, Vorlagen, Schreibregeln in ANLEITUNG.md)
 mappe/vorlagen/    ui.css und ui.js: gemeinsames Aussehen und Symbole für Jobradar und Mappe
-tools/             demo_daten.py (Beispieldaten), screenshots.py (Bilder für diese README)
+tools/             demo_daten.py (Beispieldaten), screenshots.py (Bilder für diese README),
+                   attrappe_einrichtung.json (Testantwort für die Einrichtung ohne KI-Kosten)
 ```
 
 Die Oberfläche ist reines HTML, CSS und JavaScript ohne Build-Schritt und ohne Fremdbibliotheken.
@@ -108,8 +140,11 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
 Beim ersten Start wird `.venv` angelegt, die Pakete aus `requirements.txt` werden installiert, und aus den Beispielen
-entstehen deine eigenen Dateien. Danach öffnet sich die Übersicht im Browser. Die Konsole offen lassen, Beenden mit Strg+C.
-Vor dem ersten echten Lauf diese Dateien anpassen:
+entstehen deine eigenen Dateien. Danach öffnet sich im Browser die **Einrichtung** (`http://localhost:8765/start`):
+Unterlagen hochladen, auswerten lassen, prüfen, Suche festlegen, ersten Lauf starten (siehe [Funktionen](#einrichtung-aus-deinen-unterlagen-in-zehn-minuten-startklar)).
+Die Konsole offen lassen, Beenden mit Strg+C.
+
+Die Einrichtung schreibt diese Dateien. Von Hand ändern geht genauso:
 
 | Datei | Inhalt |
 |---|---|
@@ -119,8 +154,13 @@ Vor dem ersten echten Lauf diese Dateien anpassen:
 
 Die Beispiele beschreiben eine erfundene Person („Max Mustermann“, Backend-Entwickler in Berlin).
 
-**Foto:** eigenes Bild z. B. als `mappe/foto.jpg` ablegen und in den Stammdaten `person.foto` auf `foto.jpg` setzen.
-Leer lassen = Lebenslauf ohne Foto. **Anhänge** (Zeugnisse) als PDF nach `mappe/anhaenge/` legen und in `anhaenge` eintragen.
+**Foto:** schneidet die Einrichtung aus deinen Unterlagen aus oder nimmt ein hochgeladenes Bild. Von Hand: Bild als
+`mappe/foto.jpg` ablegen und in den Stammdaten `person.foto` auf `foto.jpg` setzen; leer = Lebenslauf ohne Foto.
+**Anhänge:** Zeugnisse, die du in der Einrichtung hochlädst, landen automatisch in `mappe/anhaenge/`. Von Hand: PDF dort
+ablegen und in `anhaenge` eintragen.
+
+**Einrichtung ausprobieren, ohne KI-Kosten:** Server mit der Umgebungsvariable `JOBRADAR_KI_ATTRAPPE=1` starten. Dann antwortet
+beim Auswerten eine Attrappe (`tools/attrappe_einrichtung.json`) statt Claude.
 
 **Ausprobieren ohne echte Daten:**
 
@@ -179,12 +219,25 @@ Alles läuft über dein **Claude-Abo** (Pro/Max) über Claude Code bzw. die Desk
 Ein täglicher Lauf mit Websuche und ein paar Anschreiben verbraucht spürbar Kontingent. Bei Pro kann das Limit knapp werden,
 dann den Lauf seltener planen oder in `config.toml` → `[ki] modell = "sonnet"` setzen. Die Jobquellen selbst sind kostenlos.
 
+**Kostenzähler:** Jeder Aufruf, den der Jobradar selbst startet (Einrichtung, „Neu entwerfen lassen“, erster Lauf,
+`taeglich.ps1` / `taeglich.sh`), landet mit Betrag und Tokens in `data/kosten.jsonl`. Der Betrag ist das, was Claude Code
+als Kosten meldet. Mit Pro oder Max zahlst du nicht pro Aufruf; dann ist es der API-Gegenwert, also ein Maß dafür, wie viel
+Kontingent verbraucht wurde. **Nicht erfasst** werden Läufe über geplante Aufgaben der Desktop-App, weil die ihre Kosten nicht
+nach außen geben. Auf der Kommandozeile: `python kosten.py`. Einstellungen in `config.toml` unter `[ki]`:
+
+| Schlüssel | Wirkung |
+|---|---|
+| `budget_monat_usd` | Monatsbudget: Der Zähler wird ab 80 % gelb, ab 100 % rot. `0` = kein Budget. |
+| `max_usd_einrichtung` | Obergrenze für einmal Auswerten (Standard 3). Claude bricht ab, wenn sie erreicht ist. |
+| `max_usd_je_aufruf` | Optionale Obergrenze für jeden anderen Aufruf (Entwürfe, Läufe). |
+
 ## Datenschutz
 
 - Deine persönlichen Daten (`config.toml`, `profil.md`, `mappe/stammdaten.json`, `data/`, `mappe/bewerbungen/`,
   `mappe/anhaenge/`, Fotos) bleiben lokal und stehen in `.gitignore`. Vor einem Push trotzdem `git status` ansehen.
 - Der Server hört nur auf `127.0.0.1` und ist im Netz nicht erreichbar.
 - Beim Bewerten und Schreiben liest Claude Profil, Stammdaten und Anzeigen, das läuft über dein Claude-Konto.
+- Hochgeladene Unterlagen liegen in `data/einrichtung/` (in `.gitignore`). Claude liest sie erst, wenn du „Auswerten“ klickst.
 - Indeed und LinkedIn werden über `python-jobspy` abgefragt. Das ist inoffiziell und kann zeitweise blockiert werden oder
   ausfallen. Die Arbeitsagentur-API ist offiziell und öffentlich.
 
