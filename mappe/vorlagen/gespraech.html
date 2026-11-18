@@ -1,0 +1,125 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gespräch vorbereiten</title><link rel="stylesheet" href="/mappe/ui.css">
+<style>
+/* Gesprächsvorbereitung: links die eigenen Notizen, rechts das, was schon da ist. Unten: Druckblatt (A4, eine Seite). */
+.zwei.gespraech { --breite:1240px; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+input[type=date], input[type=time] { width:100%; font:inherit; color:var(--text); border:1px solid var(--linie-stark); border-radius:9px; padding:7px 10px; background:var(--flaeche); min-height:38px; }
+.termin-raster { display:grid; grid-template-columns:170px 120px minmax(0, 1fr); gap:0 12px; }
+.termin-raster label { margin-top:0; }
+.zeilen > div { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto; gap:6px 8px; align-items:center; margin-bottom:8px; }
+.zeilen > div.eins { grid-template-columns:minmax(0, 1fr) auto; }
+.zeilen .breit { grid-column:1 / -2; }
+.punkt-feld { border:1px solid var(--linie); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:var(--mulde); }
+.punkt-kopf { display:flex; gap:8px; align-items:flex-start; margin-bottom:6px; }
+.punkt-kopf > .i { margin-top:3px; color:var(--warn); }
+.punkt-kopf.frage > .i { color:var(--info); }
+.punkt-kopf b { font-weight:600; font-size:14.5px; flex:1; min-width:0; }
+.punkt-kopf input { flex:1; min-width:0; font-weight:600; }
+.punkt-feld textarea { min-height:64px; background:var(--flaeche); }
+.gespraech textarea { overflow:hidden; resize:none; }
+.punkt-feld .bezug { font-size:12.5px; color:var(--leise); margin:-2px 0 6px 27px; }
+.knopfzeile { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:4px; }
+.fakten { list-style:none; margin:0; padding:0; }
+.fakten li { display:flex; gap:8px; padding:8px 0; border-top:1px solid var(--linie); font-size:14.5px; }
+.fakten li:first-child { border-top:0; padding-top:0; }
+.fakten li > .i { margin-top:3px; color:var(--akzent); width:15px; height:15px; }
+.fakten.rest li > .i { color:var(--leise); }
+.fakten .treffer { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+.fakten .treffer .chip { font-size:12px; padding:0 7px; }
+.werte { display:grid; grid-template-columns:150px minmax(0, 1fr); gap:6px 12px; font-size:14.5px; margin:0; }
+.werte dt { color:var(--leise); font-size:13px; padding-top:1px; } .werte dd { margin:0; font-weight:500; }
+.brieftext p { margin:0 0 10px; font-size:14.5px; } .brieftext p:last-child { margin:0; }
+.quelle { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:13px; color:var(--leise); margin-bottom:10px; }
+.quelle span { display:inline-flex; gap:5px; align-items:center; }
+.kopf-termin { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; margin-top:2px; }
+@media (max-width:1000px) { .zwei.gespraech { grid-template-columns:minmax(0, 1fr); } }
+@media (max-width:560px) { .termin-raster { grid-template-columns:1fr 1fr; } .termin-raster > :last-child { grid-column:1 / -1; margin-top:8px; }
+  .zeilen > div { grid-template-columns:minmax(0, 1fr) auto; } .zeilen > div > :nth-child(2) { grid-column:1; grid-row:2; }
+  .zeilen .breit { grid-column:1; } .werte { grid-template-columns:1fr; gap:0; } .werte dd { margin-bottom:8px; } #drucken span { display:none; } }
+
+/* Druckblatt: liegt unsichtbar neben der Seite, damit die Höhe gemessen und die Schrift passend verkleinert werden kann. */
+#blatt { position:fixed; left:-300mm; top:0; width:186mm; visibility:hidden; background:#fff; color:#111; font:10.5pt/1.38 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+#blatt * { box-sizing:border-box; }
+#blatt h1 { font-size:1.75em; line-height:1.15; letter-spacing:-.01em; margin:0; }
+#blatt h2 { font-size:.78em; text-transform:uppercase; letter-spacing:.09em; color:#1f6f5c; margin:0 0 .45em; padding-bottom:.25em; border-bottom:.75pt solid #9fb8b0; }
+#blatt .b-kopf { display:flex; justify-content:space-between; align-items:flex-end; gap:1.5em; padding-bottom:.7em; border-bottom:1.5pt solid #111; }
+#blatt .b-klein { font-size:.86em; color:#555; }
+#blatt .b-termin { text-align:right; white-space:nowrap; } #blatt .b-termin b { display:block; font-size:1.15em; }
+#blatt .b-partner { margin-top:.6em; font-size:.95em; }
+#blatt .b-spalten { columns:2; column-gap:2em; margin-top:1em; }  /* Abschnitte verteilen sich gleichmäßig auf beide Spalten */
+#blatt section { margin-bottom:1em; }
+#blatt h2 { break-after:avoid; } #blatt li, #blatt .b-punkt, #blatt dl { break-inside:avoid; }
+#blatt .b-spalten section:last-child { margin-bottom:0; } #blatt .b-notizen { margin-top:1em; }
+#blatt ul { list-style:none; margin:0; padding:0; }
+#blatt li { position:relative; padding-left:1.1em; margin-bottom:.3em; }
+#blatt li::before { content:""; position:absolute; left:.1em; top:.55em; width:.35em; height:.35em; border-radius:50%; background:#1f6f5c; }
+#blatt ul.kasten li { padding-left:1.5em; margin-bottom:.45em; }
+#blatt ul.kasten li::before { top:.2em; left:0; width:.85em; height:.85em; border-radius:.15em; background:none; border:.75pt solid #555; }
+#blatt .b-punkt { margin-bottom:.6em; } #blatt .b-punkt b { display:block; } #blatt .b-punkt p { margin:.1em 0 0; white-space:pre-line; }
+#blatt .b-punkt .b-leer { height:1.5em; border-bottom:.5pt solid #aaa; }
+#blatt dl { display:grid; grid-template-columns:auto 1fr; gap:.2em 1em; margin:0; } #blatt dt { color:#555; } #blatt dd { margin:0; font-weight:600; }
+#blatt .b-notizen p { margin:0 0 .5em; white-space:pre-line; }
+#blatt .b-linie { height:8mm; border-bottom:.5pt solid #aaa; }
+#blatt .b-fuss { font-size:.75em; color:#777; margin-top:.8em; }
+@page { size:A4; margin:12mm; }
+@media print {
+  :root { color-scheme:light; } html, body { background:#fff !important; }
+  body > :not(#blatt) { display:none !important; }
+  #blatt { position:static; visibility:visible; }
+}
+</style></head><body>
+<header class="kopf" id="kopf"></header>
+<main class="zwei gespraech">
+ <section aria-label="Deine Notizen">
+  <nav class="sprung" aria-label="Abschnitte">
+   <a href="#s_termin">Termin</a><a href="#s_haken">Heikle Punkte</a><a href="#s_fragen">Erwartete Fragen</a><a href="#s_eigene">Deine Fragen</a>
+   <a href="#s_nachher">Nach dem Gespräch</a><a href="#s_belege">Belege</a><a href="#s_anschreiben">Anschreiben</a><a href="#s_anzeige">Anzeige</a>
+  </nav>
+  <div id="meldungen" aria-live="polite"></div>
+
+  <div class="karte" id="s_termin"><h2><i data-i="kalender"></i>Termin</h2>
+   <div class="termin-raster">
+    <div><label for="t_datum">Datum</label><input type="date" id="t_datum"></div>
+    <div><label for="t_uhrzeit">Uhrzeit</label><input type="time" id="t_uhrzeit"></div>
+    <div><label for="t_ort">Ort oder Link</label><input type="text" id="t_ort" placeholder="z. B. Video, Link kommt per Mail"></div>
+   </div>
+   <p class="zaehler" id="t_hinweis" style="margin-top:6px" hidden></p>
+   <div class="label" id="l_partner">Wer sitzt dir gegenüber?</div>
+   <div class="zeilen" id="partner" role="group" aria-labelledby="l_partner"></div>
+   <button class="knopf" id="partner_neu"><i data-i="plus"></i>Person</button>
+  </div>
+
+  <div class="karte" id="s_haken"><h2><i data-i="minus"></i>Heikle Punkte: was sagst du dazu?</h2>
+   <p class="zaehler" id="haken_leer" style="margin-bottom:10px" hidden>Die Bewertung nennt keinen Haken. Fällt dir selbst etwas ein, das zur Sprache kommen könnte (eine Lücke, das Gehalt, der Grund für den Wechsel), trag es hier ein.</p>
+   <div id="haken"></div>
+   <button class="knopf" id="haken_neu"><i data-i="plus"></i>Eigener Punkt</button>
+  </div>
+
+  <div class="karte" id="s_fragen"><h2><i data-i="gespraech"></i>Damit rechnest du</h2>
+   <p class="zaehler" id="fragen_leer" style="margin-bottom:10px" hidden>Sammle hier Fragen, die wahrscheinlich kommen, und deine Antwort in Stichworten. In der Woche vor dem Termin darf der tägliche Lauf Vorschläge ergänzen, nur aus der Anzeige und deinen Fakten.</p>
+   <div id="fragen"></div>
+   <div class="knopfzeile"><button class="knopf" id="frage_neu"><i data-i="plus"></i>Eigene Frage</button><button class="knopf still" id="fragen_ueblich"><i data-i="liste"></i>Übliche Fragen einfügen</button></div>
+  </div>
+
+  <div class="karte" id="s_eigene"><h2><i data-i="pfeil"></i>Deine Fragen an die Firma</h2>
+   <div class="zeilen" id="eigene" role="group" aria-label="Deine Fragen an die Firma"></div>
+   <div class="knopfzeile"><button class="knopf" id="eigene_neu"><i data-i="plus"></i>Frage</button><span class="zaehler">Zwei bis drei gute Fragen genügen.</span></div>
+  </div>
+
+  <div class="karte" id="s_nachher"><h2><i data-i="haken"></i>Nach dem Gespräch</h2>
+   <label for="nachher" style="margin-top:0">Deine Notizen, solange alles frisch ist</label>
+   <textarea id="nachher" rows="5" placeholder="Wie lief es? Was wurde zugesagt, was ist der nächste Schritt, bis wann melden sie sich?"></textarea>
+  </div>
+ </section>
+
+ <section aria-label="Was schon da ist">
+  <div class="karte" id="s_blick"><h2>Auf einen Blick</h2><div id="blick"></div></div>
+  <div class="karte" id="s_belege"><h2><i data-i="schild"></i>Das kannst du belegen</h2><div id="belege"></div></div>
+  <div class="karte" id="s_gehalt"><h2><i data-i="geld"></i>Gehalt und Start</h2><div id="gehalt"></div></div>
+  <details class="karte aufklapp" id="s_anschreiben"><summary><span id="anschreiben_titel">Dein Anschreiben</span><span class="pfeil"><i data-i="runter"></i></span></summary><div id="anschreiben"></div></details>
+  <details class="karte aufklapp" id="s_anzeige" open><summary>Die Anzeige<span class="pfeil"><i data-i="runter"></i></span></summary><div id="anzeige"></div></details>
+ </section>
+</main>
+<div id="blatt" aria-hidden="true"></div>
+<script src="/mappe/ui.js"></script>
+<script src="/mappe/gespraech.js"></script></body></html>

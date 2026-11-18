@@ -47,6 +47,16 @@ Arbeitsordner: der Ordner, in dem diese Datei liegt. Alles auf Deutsch, knapp: S
    3. `PY mappe/mappe.py pdf <id>` – baut die PDFs, prüft Länge und verbotene Wörter, nimmt die id aus der Warteschlange.
       Meldet es „Anschreiben hat 2 Seiten“: kürzen und Schritt 3 wiederholen.
    Nichts abschicken. Im Kurzbericht erwähnen, welche Mappen neu sind.
+5c. **Gesprächsvorbereitung (optional):** Nennt `data/bewerbungen.json` im `stand` ein Gespräch mit Datum in den nächsten
+   sieben Tagen (oder steht in `mappe/bewerbungen/<id>/gespraech.json` ein `termin.datum` in diesem Zeitraum), darfst du in
+   dieser `gespraech.json` unter `wahrscheinliche_fragen` drei bis fünf Fragen vorschlagen, mit denen die Person rechnen sollte:
+   `{"frage":"…","bezug":"Anzeige: „wörtliche Stelle“ | Fakt: „…“","notiz":"","quelle":"ki"}`
+   Nur aus dem Anzeigentext (`stelle.json` → `anzeige_text`, sonst `data/ausschreibungen/<id>/`) und aus `fakten` in
+   `mappe/stammdaten.json` ableiten. Nichts erfinden: keine Namen, Zahlen oder Firmeninterna, keine vorformulierten Antworten.
+   `notiz` bleibt leer, die Antwort schreibt die Person selbst. Alles andere in der Datei unverändert lassen
+   (Termin, Notizen, eigene Fragen), nichts löschen, keine Frage doppelt vorschlagen. Fehlt die Datei: nur
+   `{"wahrscheinliche_fragen":[…]}` anlegen. Stehen schon Fragen mit `"quelle":"ki"` drin: nichts tun.
+   Die Person sieht die Vorschläge unter `/mappe/<id>/gespraech`. Im Kurzbericht erwähnen.
 6. **Anzeigen:** `PY jobradar.py render`, danach `PY jobradar.py oeffnen` (öffnet http://localhost:<port>/;
    antwortet der Server nicht, `web/index.html` direkt öffnen und auf `start.ps1` / `start.sh` hinweisen).
 7. **Kurzbericht** als Abschluss: Anzahl starke Treffer + die Top 3 in je einer Zeile.

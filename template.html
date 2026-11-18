@@ -234,6 +234,8 @@ function bewRows(){
 const offenListe = () => { const cut = new Date(Date.now()-21*864e5).toISOString().slice(0,10); return allJobs().filter(j=>j.fit>=4 && j.tag>=cut && !status[j.id]).sort((a,b)=>b.fit-a.fit || b.tag.localeCompare(a.tag)); };
 const merkListe = () => allJobs().filter(j=>status[j.id]?.s==="merken").sort((a,b)=>b.fit-a.fit);
 const mappeLink = id => `${BASIS}/mappe/${encodeURIComponent(id)}`;
+const hatSeite = id => online && /^[a-z0-9][a-z0-9-]{1,59}$/.test(id||"");  // nur solche ids kennt die Mappe
+const gespraechLink = id => mappeLink(id) + "/gespraech";
 
 // ---------------------------------------------------------------- Nächste Schritte: was heute wirklich zählt
 function schritte(){
@@ -243,7 +245,7 @@ function schritte(){
     const ph = phase(r.stand);
     if(ph.k==="gespraech"){
       const d = leseDatum(r.stand), n = d ? tageBis(d) : null;
-      if(n!==null && n>=0 && n<=7) add(0, "akzent", "gespraech", `Gespräch bei ${r.firma} ${wann(n)}`, "Anzeige und Anschreiben noch einmal lesen, zwei eigene Fragen notieren.", mappen[r.id] ? mappeLink(r.id) : "#bew");
+      if(n!==null && n>=0 && n<=7) add(0, "akzent", "gespraech", `Gespräch bei ${r.firma} ${wann(n)}`, "Anzeige und Anschreiben noch einmal lesen, zwei eigene Fragen notieren.", hatSeite(r.id) ? gespraechLink(r.id) : "#bew");
     }
     if(ph.k==="beworben" && r.datum){
       const n = -tageBis(tagDatum(r.datum));
@@ -371,7 +373,7 @@ function viewBew(){
     return `<article class="bew">
       <div class="wann"><b>${r.datum?fmtKurz(r.datum):"–"}</b><span>${r.datum?her(-tageBis(tagDatum(r.datum))):""}</span></div>
       <div class="was"><b>${e(r.firma)}</b>${r.url?`<a class="st" href="${e(r.url)}" target="_blank" rel="noopener">${e(r.stelle)}</a>`:e(r.stelle)}
-        <div class="neben">${mappen[r.id]?`<span>${icon("mappe")}<a href="${mappeLink(r.id)}">Mappe öffnen</a></span>`:""}${gesichert(r.id)}</div></div>
+        <div class="neben">${mappen[r.id]?`<span>${icon("mappe")}<a href="${mappeLink(r.id)}">Mappe öffnen</a></span>`:""}${hatSeite(r.id) && (ph.k!=="absage" || mappen[r.id]?.gespraech)?`<span>${icon("gespraech")}<a href="${gespraechLink(r.id)}">${ph.k==="absage"?"Gesprächsnotizen":"Gespräch vorbereiten"}</a></span>`:""}${gesichert(r.id)}</div></div>
       <div class="spur ${ph.k}"><ol aria-hidden="true">${NAMEN.map((x,i)=>`<li class="${i<n?"an":""}">${x}</li>`).join("")}</ol>
         <div class="text">${ph.k==="absage"?`<span class="pille absage">${text}</span>`:text}</div></div>
     </article>`; }).join("");

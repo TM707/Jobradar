@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Legt erfundene Demo-Daten an, damit man Jobradar und Mappe ohne echten Lauf ausprobieren kann.
 
-  tools/demo_daten.py              Bewertungstage, Markierungen, Bewerbungen und drei Mappen anlegen
+  tools/demo_daten.py              Bewertungstage, Markierungen, Bewerbungen, drei Mappen und Gesprächsnotizen anlegen
   tools/demo_daten.py --ohne-pdf   dasselbe, aber ohne PDFs zu bauen (braucht dann kein Chrome/Edge)
   tools/demo_daten.py --entfernen  alles wieder löschen, was dieses Skript angelegt hat
 
@@ -137,7 +137,7 @@ def tage():
                  stelle("blaupause-senior-python", "Senior Python Developer (m/w/d)", "Blaupause Software AG",
                         "Berlin-Friedrichshain", "hybrid, 2 Tage Büro", "76–84 k (Anzeige)", 5,
                         ["Tests und Continuous Delivery eingeführt", "Python, Django, FastAPI", "Berlin, zwei Bürotage"],
-                        [], "Bewerben über das Formular, Du-Anrede",
+                        ["Django zuletzt 2021 im Alltag"], "Bewerben über das Formular, Du-Anrede",
                         kontakt={"name": "Erika Beispiel", "rolle": "Head of Engineering", "email": "jobs@example.com"},
                         adresse="Blaupause Software AG, Musterplatz 8, 10245 Berlin", text=ANZEIGE_BLAUPAUSE),
                  stelle("tannenzapfen-cloud-devops", "DevOps Engineer (m/w/d)", "Tannenzapfen Cloud GmbH",
@@ -319,6 +319,38 @@ UNTERLAGEN = {
 }
 
 
+def gespraech_notizen():
+    """mappe/bewerbungen/blaupause-senior-python/gespraech.json: Notizen für das Erstgespräch in zwei Tagen.
+    Die Fragen mit "quelle": "ki" zeigen, wie Vorschläge des täglichen Laufs aussehen (TAGESLAUF.md, Schritt 5c)."""
+    return {
+        "termin": {"datum": (HEUTE + dt.timedelta(days=2)).isoformat(), "uhrzeit": "10:00",
+                   "ort": "Video, Link kommt per Mail"},
+        "partner": [
+            {"name": "Erika Beispiel", "rolle": "Head of Engineering", "notiz": "Hat die Stelle ausgeschrieben"},
+            {"name": "Noah Muster", "rolle": "Senior Developer im Team", "notiz": ""}],
+        "haken": [
+            {"haken": "Django zuletzt 2021 im Alltag", "quelle": "bewertung",
+             "antwort": "Dreieinhalb Jahre Django bei Muster Media, seit 2021 FastAPI. ORM, Migrationen und Tests "
+                        "kenne ich, die Einarbeitung ist kurz."},
+            {"haken": "Gehaltswunsch am oberen Rand der Spanne", "quelle": "eigen",
+             "antwort": "82.000 nennen und begründen: fachliche Leitung von vier Leuten, Kubernetes-Umzug ohne Ausfall."}],
+        "fragen_an_firma": [
+            "Wie sieht ein Release heute aus, und wer gibt es frei?",
+            "Welche Teile der Planungssoftware ändern sich am häufigsten?",
+            "Wie sind die zwei Bürotage im Team geregelt?"],
+        "wahrscheinliche_fragen": [
+            {"frage": "Wie würdest du bei uns automatisierte Tests einführen?", "quelle": "ki",
+             "bezug": "Anzeige: „führst automatisierte Tests ein“",
+             "notiz": "Wie bei Muster Media: dort anfangen, wo Fehler am teuersten sind, und die Fachleute früh "
+                      "einbeziehen. Ergebnis damals: Releases mehrmals pro Woche statt monatlich."},
+            {"frage": "Was hat bei dir zuletzt den Weg von der Idee bis zum Release verkürzt?", "quelle": "ki",
+             "bezug": "Anzeige: „verkürzt mit uns den Weg von der Idee bis zum Release“", "notiz": ""},
+            {"frage": "Warum möchtest du wechseln?", "quelle": "eigen", "bezug": "",
+             "notiz": "Näher am Produkt arbeiten, Tests und Auslieferung von Anfang an mitgestalten."}],
+        "nachher": "",
+        "geaendert": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
+
+
 def lade_mappe():
     spec = importlib.util.spec_from_file_location("mappe_demo", MAPPE / "mappe.py")
     mod = importlib.util.module_from_spec(spec)
@@ -401,6 +433,8 @@ def anlegen(mit_pdf=True):
             continue
         schreib(d / "stelle.json", dict(alle[sid], _quelle="demo"))
         schreib(d / "unterlagen.json", dict(u, erstellt=dt.datetime.now().strftime("%Y-%m-%d %H:%M")))
+        if sid == "blaupause-senior-python":
+            schreib(d / "gespraech.json", gespraech_notizen())
         angelegt.append(d)
         if mit_pdf:
             try:
