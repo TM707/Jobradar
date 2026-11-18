@@ -1,5 +1,7 @@
 # ---- Persönliche Daten: nie committen ----
 config.toml
+config.vorher.toml
+profil.vorher.md
 profil.md
 data/
 web/
@@ -15,6 +17,7 @@ mappe/.chrome-profil/
 
 # ---- Python / System ----
 .venv/
+.venv
 __pycache__/
 *.pyc
 .DS_Store

@@ -28,6 +28,7 @@ ROOT = HERE.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from gemeinsam import config, einrichten, finde_chrome, finde_claude, hintergrund_kwargs, utf8_ausgabe, venv_python  # noqa: E402
+from kosten import ki_aufruf  # noqa: E402
 
 BEW = HERE / "bewerbungen"
 STAMM = HERE / "stammdaten.json"
@@ -317,22 +318,19 @@ def entwurf(jid, neu=False):
               f"Die Stelle steht in bewerbungen/{jid}/stelle.json. Schreibe ausschließlich bewerbungen/{jid}/unterlagen.json. "
               "Antworte am Ende mit einem Satz, was du zugeschnitten hast.")
     log = d / "entwurf.log"
-    env = dict(os.environ)
-    env.pop("CLAUDECODE", None)
     try:
-        modell = config().get("ki", {}).get("modell", "opus")
-        with open(log, "w", encoding="utf-8") as lf:
-            r = subprocess.run([cb, "-p", prompt, "--model", modell, "--permission-mode", "acceptEdits", "--add-dir", str(ROOT),
-                                "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch"],
-                               cwd=HERE, stdout=lf, stderr=subprocess.STDOUT, timeout=900, env=env)
+        try:  # kosten.ki_aufruf ruft das claude-CLI mit JSON-Ausgabe auf und erfasst den Verbrauch für den Zähler
+            ki_aufruf(prompt, "entwurf", cwd=HERE, log=log, timeout=900,
+                      tools=("Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch"))
+        except RuntimeError as ex:
+            if "nicht angemeldet" in str(ex):
+                in_warteschlange(jid, "Claude-CLI nicht angemeldet")
+                raise RuntimeError("Claude Code ist nicht angemeldet. Auftrag liegt in der Warteschlange, "
+                                   "der nächste Jobradar-Lauf schreibt ihn. Einmalig anmelden: siehe README.md") from ex
+            raise
         u = unterlagen(jid)
-        logtext = log.read_text(encoding="utf-8", errors="replace")[-2000:]
-        if "Not logged in" in logtext or "/login" in logtext:
-            in_warteschlange(jid, "Claude-CLI nicht angemeldet")
-            raise RuntimeError("Claude Code ist nicht angemeldet. Auftrag liegt in der Warteschlange, "
-                               "der nächste Jobradar-Lauf schreibt ihn. Einmalig anmelden: siehe README.md")
-        if r.returncode != 0 or not u or (vorher is not None and alt.read_text(encoding="utf-8") == vorher):
-            raise RuntimeError(f"Claude hat keine neuen Unterlagen geschrieben (Code {r.returncode}), siehe entwurf.log")
+        if not u or (vorher is not None and alt.read_text(encoding="utf-8") == vorher):
+            raise RuntimeError("Claude hat keine neuen Unterlagen geschrieben, siehe entwurf.log")
         fehler = pruefe_unterlagen(u)
         u.setdefault("stand", "entwurf")
         u["erstellt"] = time.strftime("%Y-%m-%d %H:%M")

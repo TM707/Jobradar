@@ -1,0 +1,76 @@
+{
+ "zusammenfassung": "Erfundenes Beispiel: Max Mustermann ist Senior-Backend-Entwickler mit acht Jahren Python und einem Kubernetes-Umzug als stärkstem Beleg. Sinnvoll sind Backend- und Plattformrollen in Berlin oder remote, eine Tech-Lead-Rolle ist ein realistischer nächster Schritt.",
+ "stammdaten": {
+  "person": {"name": "Max Mustermann", "adresse": "Musterstraße 1, 10115 Berlin", "email": "max.mustermann@example.com",
+             "telefon": "+49 30 1234567", "ort": "Berlin", "untertitel": "Backend-Entwicklung · Python · Cloud-Plattformen"},
+  "berufserfahrung": [
+   {"id": "beispiel-ag", "zeit": "03.2021 – heute", "titel": "Senior Backend Developer", "firma": "Beispiel Logistik AG, Berlin",
+    "text": "Zahlungs- und Sendungs-APIs in Python (FastAPI) und PostgreSQL für 40 Partnerfirmen. Umzug von einer VM-Landschaft auf Kubernetes (GKE) geplant und umgesetzt. Fachliche Leitung eines Teams aus vier Entwickler:innen."},
+   {"id": "muster-media", "zeit": "09.2017 – 02.2021", "titel": "Software Developer", "firma": "Muster Media GmbH, Hamburg",
+    "text": "Redaktionssystem und interne Werkzeuge in Python/Django und TypeScript. Einführung automatisierter Tests und Continuous Delivery (GitLab CI)."},
+   {"id": "werkstudent", "zeit": "10.2015 – 08.2017", "titel": "Werkstudent Softwareentwicklung", "firma": "Fiktiv Data UG, Hamburg",
+    "text": "Datenimporte und kleine Webanwendungen in Python."}
+  ],
+  "ausbildung": [
+   {"id": "studium", "zeit": "2013 – 2017", "titel": "B.Sc. Informatik", "firma": "Musterhochschule Hamburg",
+    "text": "Schwerpunkt verteilte Systeme. Abschlussarbeit über Ereignis-getriebene Architekturen."}
+  ],
+  "skills": [
+   ["Sprachen", "Python, TypeScript, SQL, Go (Grundlagen)"],
+   ["Backend", "FastAPI, Django, PostgreSQL, Redis, REST und gRPC"],
+   ["Plattform", "Docker, Kubernetes, Terraform, Google Cloud, GitLab CI"],
+   ["Arbeitsweise", "Code-Reviews, testgetriebene Entwicklung, Bereitschaftsdienst"]
+  ],
+  "weiterbildungen": [
+   {"id": "cka", "zeit": "2023", "titel": "Certified Kubernetes Administrator", "firma": "Beispiel-Zertifizierungsstelle", "text": ""}
+  ],
+  "sprachen": "Deutsch (Muttersprache)\nEnglisch (fließend, C1)",
+  "ehrenamt": [
+   {"id": "coderdojo", "zeit": "seit 2019", "titel": "Mentor", "firma": "Programmiertreff für Kinder (fiktiv)", "text": ""}
+  ],
+  "hobbys": [["Hobbys", "Rennrad, Brettspiele"]],
+  "fakten": [
+   "Seit 2021 Senior Backend Developer bei der Beispiel Logistik AG: Zahlungs- und Sendungs-APIs (Python, FastAPI, PostgreSQL) für 40 Partnerfirmen.",
+   "Umzug der Plattform von virtuellen Maschinen auf Kubernetes (GKE) geplant und in neun Monaten umgesetzt, ohne Ausfall im Live-Betrieb.",
+   "Fachliche Leitung eines Teams aus vier Entwickler:innen seit 2022, keine disziplinarische Führung.",
+   "Bei Muster Media automatisierte Tests und Continuous Delivery eingeführt; Releases danach mehrmals pro Woche statt monatlich.",
+   "Laut Zwischenzeugnis: Bereitschaftsdienst eigenständig organisiert, Ausfallzeiten im zweiten Jahr halbiert.",
+   "Certified Kubernetes Administrator seit 2023.",
+   "B.Sc. Informatik, Schwerpunkt verteilte Systeme.",
+   "Englisch fließend (C1); keine Erfahrung mit SAP, Java oder Embedded-Systemen."
+  ],
+  "schreibregeln": []
+ },
+ "ton": [
+  "Kurze, sachliche Sätze; Belege statt Begeisterung.",
+  "Du-Form nur, wenn die Anzeige duzt; sonst „Sehr geehrte …“.",
+  "Schluss mit Wohnort, Kündigungsfrist und dem Wunsch nach einem Gespräch."
+ ],
+ "suche": {
+  "rollen": [
+   {"begriff": "Backend Entwickler", "grund": "acht Jahre Python im Backend"},
+   {"begriff": "Senior Software Engineer", "grund": "Seniorität und Teamleitung belegt"},
+   {"begriff": "Python Entwickler", "grund": "Hauptsprache seit dem Studium"},
+   {"begriff": "Platform Engineer", "grund": "Kubernetes-Umzug, CKA"},
+   {"begriff": "DevOps Engineer", "grund": "CI/CD eingeführt, Bereitschaft"},
+   {"begriff": "Tech Lead", "grund": "fachliche Leitung von vier Leuten"},
+   {"begriff": "Software Architekt", "grund": "Plattformentscheidungen verantwortet"},
+   {"begriff": "Data Engineer", "grund": "Datenimporte, PostgreSQL, eher Randthema"}
+  ],
+  "stichworte": ["python", "fastapi", "django", "postgresql", "kubernetes", "terraform", "google cloud", "gitlab ci", "api", "backend"],
+  "ort": "Berlin", "umkreis_km": 30, "homeoffice": null, "buerotage_max": null,
+  "gehalt_wunsch": null, "gehalt_min": null,
+  "stufen": ["senior", "lead"], "sprachen": ["deutsch", "englisch"],
+  "ausschluesse": ["SAP", "Java", "Embedded", "Frontend"]
+ },
+ "profil": {
+  "wer": ["Wohnt in Berlin.", "Acht Jahre Softwareentwicklung, davon vier als Senior Backend Developer.", "Fachliche Teamleitung (4 Personen), keine disziplinarische Führung."],
+  "was_passt": ["Backend mit Python (Senior oder Lead), gern Zahlungsverkehr, Logistik, Daten.", "Platform Engineering mit Kubernetes und Infrastruktur als Code.", "Tech Lead in kleinen Teams, wenn noch selbst entwickelt wird."],
+  "formale_fakten": ["Studium: B.Sc. Informatik.", "Führung: fachlich, 4 Personen, seit 2022.", "Echte Erfahrung: Python, TypeScript, SQL, Kubernetes, Terraform, Google Cloud. Keine: Java, SAP, Embedded, Mobile."]
+ },
+ "fragen": [
+  "Wie viel Homeoffice wünschst du dir? Die Unterlagen sagen dazu nichts.",
+  "Welches Gehalt strebst du an? Für Senior-Backend in Berlin sind 70–90 k üblich.",
+  "Soll nach Tech-Lead-Rollen mit disziplinarischer Führung gesucht werden? Belegt ist nur fachliche Führung."
+ ]
+}

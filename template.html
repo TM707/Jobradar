@@ -379,11 +379,12 @@ function viewBew(){
 function viewStart(){
   const s = (nr, titel, text) => `<li><span class="nr">${nr}</span><div><b>${titel}</b><span class="leise">${text}</span></div></li>`;
   return `<section class="karte start"><h2>Willkommen beim Jobradar</h2>
-    <p>Noch gibt es keine Auswertung. In drei Schritten sucht der Jobradar jeden Tag für dich.</p><ol>
-    ${s(1, "Sag, was du suchst", "In <code>profil.md</code> stehen deine Kriterien in Worten, in <code>config.toml</code> Suchbegriffe und Orte.")}
-    ${s(2, "Trag deine Stammdaten ein", `Lebenslauf, Kontakt und die Fakten, die über dich geschrieben werden dürfen: <a href="${BASIS}/mappe/stammdaten">Stammdaten öffnen</a>.`)}
-    ${s(3, "Starte den ersten Lauf", "In Claude Code im Projektordner: „Mach den Jobradar-Lauf für heute.“ Danach stehen die Treffer hier.")}
-    </ol><p style="margin:18px 0 0">Erst einmal nur ansehen? <code>python tools/demo_daten.py</code> legt erfundene Beispieldaten an.</p></section>`;
+    <p>Noch gibt es keine Auswertung. Die Einrichtung macht aus deinen Unterlagen alles, was der Jobradar braucht.</p><ol>
+    ${s(1, "Unterlagen hochladen", "Lebenslauf, alte Anschreiben, Zeugnisse. Text und Foto werden automatisch ausgelesen.")}
+    ${s(2, "Vorschlag prüfen", "Claude macht daraus Stammdaten, belegte Erfolge und passende Suchbegriffe. Du hakst ab, was stimmt.")}
+    ${s(3, "Suche festlegen und loslegen", "Ort, Umkreis, Homeoffice, Gehalt, was nie passt. Dann startet der erste Lauf.")}
+    </ol><div class="aktionen" style="margin-top:18px"><a class="knopf haupt" href="${BASIS}/start">${icon("ziel")}Einrichtung starten</a></div>
+    <p style="margin:18px 0 0">Erst einmal nur ansehen? <code>python tools/demo_daten.py</code> legt erfundene Beispieldaten an.</p></section>`;
 }
 
 const TABS = {heute:["Tagesübersicht", viewHeute], offen:["Offen", viewOffen], merk:["Gemerkt", viewMerk], bew:["Bewerbungen", viewBew]};

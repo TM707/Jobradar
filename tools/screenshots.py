@@ -2,6 +2,7 @@
 """Erzeugt die Bilder für die README neu (docs/screenshots/*.png) – mit Chrome/Edge headless, ohne weitere Pakete.
 
 Vorher:  python tools/demo_daten.py   und den Server starten (start.ps1 / start.sh).
+Für die Einrichtungsbilder vorher Unterlagen hochladen und auswerten lassen (Testbetrieb: JOBRADAR_KI_ATTRAPPE=1).
 Dann:    python tools/screenshots.py [bildname …]
 Der Port kommt aus config.toml bzw. der Umgebungsvariable JOBRADAR_PORT.
 """
@@ -23,6 +24,9 @@ BILDER = [
     ("mappen", "/mappe", 1280, 520, False),
     ("mappe-editor", "/mappe/kranich-pay-senior-backend", 1440, 940, False),
     ("stammdaten", "/mappe/stammdaten", 1280, 860, False),
+    ("einrichtung-unterlagen", "/start#1", 1280, 980, False),
+    ("einrichtung-suche", "/start#4", 1280, 1150, False),
+    ("kosten", "/?kosten=offen", 1280, 520, False),
     ("schmal", "/", 520, 900, False),  # schmaler als 500 px macht Chrome kein Fenster
 ]
 

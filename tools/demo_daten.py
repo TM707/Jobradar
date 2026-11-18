@@ -5,7 +5,7 @@
   tools/demo_daten.py --ohne-pdf   dasselbe, aber ohne PDFs zu bauen (braucht dann kein Chrome/Edge)
   tools/demo_daten.py --entfernen  alles wieder löschen, was dieses Skript angelegt hat
 
-Alle Firmen, Personen und Adressen sind erfunden (Domain example.com). Die Daten landen in data/ und
+Alle Firmen, Personen, Adressen und Kosten sind erfunden (Domain example.com). Die Daten landen in data/ und
 mappe/bewerbungen/ (beides in .gitignore). Eigene Daten werden nie überschrieben: Liegen dort schon echte
 Bewertungen oder Markierungen, bricht das Skript ab. Die Texte passen zur Beispielperson „Max Mustermann“
 aus mappe/stammdaten.example.json. Es wird keine KI aufgerufen und nichts aus dem Netz geladen.
@@ -319,6 +319,27 @@ UNTERLAGEN = {
 }
 
 
+def kosten_demo():
+    """Erfundener KI-Verbrauch der letzten sechs Wochen, damit der Zähler oben etwas zeigt."""
+    import random
+    rnd = random.Random(7)
+    zeilen = []
+    start = HEUTE - dt.timedelta(days=44)
+    zeilen.append({"t": f"{start}T19:12:00", "zweck": "einrichtung", "usd": 0.91, "ein": 41200, "aus": 5600, "sek": 96})
+    d = start + dt.timedelta(days=1)
+    while d <= HEUTE:
+        if d.weekday() < 5:
+            usd = round(rnd.uniform(0.55, 1.35), 2)
+            zeilen.append({"t": f"{d}T08:{rnd.randint(2, 40):02d}:00", "zweck": "tageslauf", "usd": usd,
+                           "ein": int(usd * 110000), "aus": int(usd * 7000), "sek": rnd.randint(600, 1500)})
+            if rnd.random() < 0.18:
+                usd = round(rnd.uniform(0.28, 0.6), 2)
+                zeilen.append({"t": f"{d}T19:{rnd.randint(2, 55):02d}:00", "zweck": "entwurf", "usd": usd,
+                               "ein": int(usd * 90000), "aus": int(usd * 9000), "sek": rnd.randint(90, 240)})
+        d += dt.timedelta(days=1)
+    return "".join(json.dumps(dict(z, ok=True, demo=True), ensure_ascii=False) + "\n" for z in zeilen)
+
+
 def lade_mappe():
     spec = importlib.util.spec_from_file_location("mappe_demo", MAPPE / "mappe.py")
     mod = importlib.util.module_from_spec(spec)
@@ -376,6 +397,9 @@ def anlegen(mit_pdf=True):
     for f, obj in ((DATA / "status.json", markierungen(alle)), (DATA / "bewerbungen.json", bewerbungen(alle))):
         schreib(f, obj)
         angelegt.append(f)
+    if not (DATA / "kosten.jsonl").exists():
+        (DATA / "kosten.jsonl").write_text(kosten_demo(), encoding="utf-8")
+        angelegt.append(DATA / "kosten.jsonl")
 
     # Gesicherte Ausschreibung zur Bewerbung bei Blaupause (so, wie archiv.py sie ablegt)
     b = alle["blaupause-senior-python"]

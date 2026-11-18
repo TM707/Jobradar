@@ -7,7 +7,7 @@
 uiKopf('stammdaten');
 const $ = id => document.getElementById(id);
 $('kopf_unten').innerHTML = `<div class="seitenkopf"><div class="titelblock"><h1>Stammdaten</h1><div class="klein leise">Dein Lebenslauf und alles, was über dich geschrieben werden darf. Gilt für jede künftige Mappe.</div></div>
-  <span id="sicher" aria-live="polite"></span><button class="knopf haupt" id="speichern" title="Strg/⌘ + S">${icon('haken')}Speichern</button></div>`;
+  <span id="sicher" aria-live="polite"></span><a class="knopf still" href="/start" title="Lebenslauf, Zeugnisse und alte Anschreiben hochladen und auswerten lassen">${icon('hochladen')}Aus Unterlagen einlesen</a><button class="knopf haupt" id="speichern" title="Strg/⌘ + S">${icon('haken')}Speichern</button></div>`;
 
 const NAMEN = { person: 'Person', berufserfahrung: 'Berufserfahrung', ausbildung: 'Ausbildung', skills: 'Skills', weiterbildungen: 'Weiterbildungen',
   sprachen: 'Sprachen', ehrenamt: 'Ehrenamt', hobbys: 'Hobbys & Lizenzen', anhaenge: 'Anhänge', fakten: 'Fakten & Erfolge', schreibregeln: 'Schreibregeln',
