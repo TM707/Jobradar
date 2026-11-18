@@ -1,0 +1,48 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bewerbungsmappe</title><link rel="stylesheet" href="/mappe/ui.css"></head><body>
+<header>
+ <a href="/mappe" class="klein">← Alle Mappen</a>
+ <div><h1 id="kopf">…</h1><div class="klein" id="unterkopf"></div></div>
+ <div class="spacer"></div>
+ <select id="stand" title="Stand"><option value="entwurf">Entwurf</option><option value="geprüft">geprüft</option><option value="beworben">beworben</option></select>
+ <button class="haupt" id="speichern">Speichern &amp; PDFs bauen</button>
+</header>
+<main class="zwei">
+ <section>
+  <div id="meldungen"></div>
+  <div class="karte" id="downloads"><h2>PDFs</h2><div id="dl" class="klein">Noch keine PDFs.</div></div>
+  <div class="karte"><h2>KI-Entwurf</h2>
+   <div class="begruendung" id="begruendung"></div>
+   <label>Wünsche an die KI für den nächsten Entwurf (optional)</label>
+   <textarea id="notizen" placeholder="z. B. Projekt X stärker betonen, Schluss kürzer, Sie-Form"></textarea>
+   <div style="margin-top:8px" class="feldzeile"><button id="neu_entwurf">Neu entwerfen lassen</button><span class="zaehler" id="ki_status"></span></div>
+  </div>
+  <div class="karte"><h2>Anschreiben</h2>
+   <label>Empfänger</label><textarea id="empfaenger" rows="4"></textarea>
+   <label>Datum (leer = heute)</label><input type="text" id="datum">
+   <label>Betreff</label><input type="text" id="betreff">
+   <label>Anrede</label><input type="text" id="anrede">
+   <label>Absätze <span class="zaehler" id="woerter"></span></label><div id="absaetze"></div>
+   <button id="absatz_neu">+ Absatz</button>
+   <label>Gruß</label><input type="text" id="gruss">
+  </div>
+  <div class="karte"><h2>Lebenslauf</h2>
+   <label>Untertitel unter dem Namen</label><input type="text" id="untertitel">
+   <div id="eintraege"></div>
+   <label>Skills (leer = Stammdaten)</label><div id="skills"></div>
+  </div>
+  <div class="karte"><h2>Anhänge im Gesamt-PDF</h2><div id="anhaenge"></div></div>
+  <div class="karte"><h2>Bewerbungsformular</h2>
+   <div class="zeile2"><span class="klein">Gehaltswunsch</span><div class="feldzeile"><input type="text" id="f_gehalt"><button data-kopie="f_gehalt">⧉</button></div></div>
+   <div class="zeile2"><span class="klein">Verfügbar ab</span><div class="feldzeile"><input type="text" id="f_verfuegbar_ab"><button data-kopie="f_verfuegbar_ab">⧉</button></div></div>
+   <div class="zeile2"><span class="klein">Berufserfahrung</span><div class="feldzeile"><input type="text" id="f_erfahrung"><button data-kopie="f_erfahrung">⧉</button></div></div>
+   <label>Hinweise zum Bewerbungsweg</label><textarea id="f_hinweise" rows="2"></textarea>
+  </div>
+  <div class="karte"><details><summary>Anzeige</summary><div class="begruendung" id="anzeige"></div></details></div>
+ </section>
+ <section class="vorschau">
+  <div class="reiter"><button id="r_a" class="an">Anschreiben</button><button id="r_l">Lebenslauf</button><span class="zaehler" id="vorschau_info" style="align-self:center">Vorschau aktualisiert sich beim Tippen</span></div>
+  <iframe id="rahmen" title="Vorschau"></iframe>
+ </section>
+</main>
+<script src="/mappe/editor.js"></script></body></html>

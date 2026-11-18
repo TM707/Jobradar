@@ -1,0 +1,27 @@
+{
+ "stand": "entwurf",
+ "anschreiben": {
+  "empfaenger": "Beispiel Software GmbH\nz. Hd. Erika Beispiel\nBeispielweg 5\n10999 Berlin",
+  "datum": "",
+  "betreff": "Bewerbung als Backend-Entwickler (Python)",
+  "anrede": "Liebe Erika, liebes Team der Beispiel Software,",
+  "absaetze": [
+   "eure Abrechnungs-APIs laufen auf FastAPI, PostgreSQL und Kubernetes. Mit genau diesem Werkzeug arbeite ich seit drei Jahren jeden Tag, und die Anzeige beschreibt ziemlich genau die Aufgaben, die mir am meisten liegen: bestehende Systeme verlässlicher machen, ohne den Betrieb anzuhalten.",
+   "Bei der Beispiel Logistik AG verantworte ich Zahlungs- und Sendungs-APIs, die 40 Partnerfirmen anbinden. Den Umzug dieser Plattform von virtuellen Maschinen auf Kubernetes habe ich geplant und in neun Monaten umgesetzt, ohne Ausfall im Live-Betrieb. Seit 2022 leite ich dort fachlich ein Team aus vier Entwickler:innen und achte in Code-Reviews darauf, dass neuer Code testbar bleibt.",
+   "Vorher habe ich bei Muster Media automatisierte Tests und Continuous Delivery eingeführt. Releases kamen danach nicht mehr monatlich, sondern mehrmals pro Woche. Diese Erfahrung würde ich gern bei euren Deployments einbringen.",
+   "Go kenne ich bisher nur in Grundlagen. Ich würde mich dort gern einarbeiten, verspreche aber nichts, was ich noch nicht gezeigt habe.",
+   "Ich wohne in Berlin, ein Bürotag pro Woche in Kreuzberg passt gut. Starten kann ich mit drei Monaten Kündigungsfrist. Über ein Gespräch freue ich mich."
+  ],
+  "gruss": "Viele Grüße"
+ },
+ "lebenslauf": {
+  "untertitel": "Backend-Entwicklung · Python · Kubernetes",
+  "eintraege": [],
+  "skills": [],
+  "ausblenden": ["werkstudent"]
+ },
+ "anhaenge": [],
+ "formular": {"gehalt": "75.000", "verfuegbar_ab": "3 Monate Kündigungsfrist", "erfahrung": "5–10 Jahre", "hinweise": "Formular auf der Karriereseite"},
+ "begruendung": "Beispiel: Anschreiben auf FastAPI/Kubernetes und den Plattform-Umzug zugeschnitten, Werkstudentenzeit ausgeblendet. Offene Lücke: Go nur Grundlagen.",
+ "notizen": ""
+}

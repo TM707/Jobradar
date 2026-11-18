@@ -1,0 +1,125 @@
+"""Gemeinsame Helfer für Jobradar und Bewerbungsmappe: Konfiguration, Pfade, Chrome/Edge, Claude-CLI.
+
+Läuft unter Windows, macOS und Linux (Python ≥ 3.11).
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+MAPPE = ROOT / "mappe"
+DATA = ROOT / "data"
+WINDOWS = os.name == "nt"
+
+# Beim ersten Start werden die Beispieldateien kopiert, damit sofort alles läuft.
+# Die echten Dateien stehen in .gitignore und verlassen den Rechner nie.
+BEISPIELE = {
+    ROOT / "config.toml": ROOT / "config.example.toml",
+    ROOT / "profil.md": ROOT / "profil.example.md",
+    MAPPE / "stammdaten.json": MAPPE / "stammdaten.example.json",
+}
+
+
+def utf8_ausgabe():
+    """Windows schreibt in Umleitungen sonst cp1252 und stolpert über „–“ oder Umlaute."""
+    for s in (sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
+def einrichten():
+    """Kopiert fehlende persönliche Dateien aus den Beispielen. Bestehende werden nie überschrieben."""
+    neu = []
+    for ziel, quelle in BEISPIELE.items():
+        if not ziel.exists() and quelle.exists():
+            shutil.copyfile(quelle, ziel)
+            neu.append(ziel.relative_to(ROOT).as_posix())
+    for d in (DATA / "kandidaten", DATA / "bewertungen", MAPPE / "bewerbungen"):
+        d.mkdir(parents=True, exist_ok=True)
+    if neu:
+        print("Aus den Beispielen angelegt (bitte anpassen):", ", ".join(neu), file=sys.stderr)
+    return neu
+
+
+_CONFIG = None
+
+
+def config():
+    """config.toml (eigene Einstellungen), sonst config.example.toml."""
+    global _CONFIG
+    if _CONFIG is None:
+        p = ROOT / "config.toml"
+        if not p.exists():
+            p = ROOT / "config.example.toml"
+        with open(p, "rb") as fh:
+            _CONFIG = tomllib.load(fh)
+    return _CONFIG
+
+
+def port():
+    return int(os.environ.get("JOBRADAR_PORT") or config().get("server", {}).get("port", 8765))
+
+
+def venv_python():
+    """Python der virtuellen Umgebung, sonst das aktuell laufende."""
+    p = ROOT / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+    return str(p if p.exists() else sys.executable)
+
+
+def finde_chrome():
+    """Chrome, Chromium oder Edge für den PDF-Druck (headless).
+    Reihenfolge: Umgebungsvariable CHROME_PATH, config.toml [werkzeuge].chrome, PATH, übliche Installationsorte."""
+    eigen = os.environ.get("CHROME_PATH") or config().get("werkzeuge", {}).get("chrome", "")
+    if eigen:
+        return eigen if Path(eigen).exists() else None
+    for name in ("chrome", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "msedge",
+                 "microsoft-edge"):
+        if p := shutil.which(name):
+            return p
+    orte = []
+    if WINDOWS:
+        for basis in filter(None, (os.environ.get("PROGRAMFILES"), os.environ.get("PROGRAMFILES(X86)"),
+                                   os.environ.get("LOCALAPPDATA"))):
+            orte += [Path(basis, "Google/Chrome/Application/chrome.exe"),
+                     Path(basis, "Microsoft/Edge/Application/msedge.exe"),
+                     Path(basis, "Chromium/Application/chrome.exe")]
+    else:
+        for app in ("Google Chrome", "Chromium", "Microsoft Edge"):
+            orte += [Path(f"/Applications/{app}.app/Contents/MacOS/{app}"),
+                     Path.home() / f"Applications/{app}.app/Contents/MacOS/{app}"]
+    for p in orte:
+        if p.exists():
+            return str(p)
+    return None
+
+
+def finde_claude():
+    """Claude-Code-CLI: Umgebungsvariable CLAUDE_PATH, PATH, ~/.local/bin, zuletzt die Kopie der Claude-Desktop-App (macOS)."""
+    if p := os.environ.get("CLAUDE_PATH"):
+        return p if Path(p).exists() else None
+    if p := shutil.which("claude"):
+        return p
+    lokal = Path.home() / ".local" / "bin" / ("claude.exe" if WINDOWS else "claude")
+    if lokal.exists():
+        return str(lokal)
+    if sys.platform == "darwin":
+        kand = sorted(glob.glob(os.path.expanduser(
+            "~/Library/Application Support/Claude/claude-code/*/*/claude.app/Contents/MacOS/claude")),
+            key=os.path.getmtime)
+        for c in reversed(kand):
+            if os.access(c, os.X_OK):
+                return c
+    return None
+
+
+def hintergrund_kwargs():
+    """Startet einen Kindprozess losgelöst vom Server (Windows und POSIX)."""
+    if WINDOWS:
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+    return {"start_new_session": True}

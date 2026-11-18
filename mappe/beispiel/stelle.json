@@ -1,0 +1,19 @@
+{
+ "id": "beispiel",
+ "titel": "Backend-Entwickler:in Python (m/w/d)",
+ "firma": "Beispiel Software GmbH",
+ "ort": "Berlin-Kreuzberg",
+ "arbeitsmodell": "hybrid, 1 Tag Büro pro Woche",
+ "gehalt": "70–80 k (Anzeige)",
+ "url": "https://example.com/karriere/backend-python",
+ "fit": 4,
+ "muss_ok": true,
+ "warum": ["Python/FastAPI-Stack wie heute", "Kubernetes-Umzug als Beleg", "Berlin, wenig Präsenz"],
+ "haken": ["Go als Wunsch, nur Grundlagen"],
+ "anrede": "Du",
+ "kontakt": {"name": "Erika Beispiel", "rolle": "Engineering Managerin", "email": "jobs@example.com"},
+ "adresse": "Beispiel Software GmbH, Beispielweg 5, 10999 Berlin",
+ "bewerbungsweg": "Formular auf der Karriereseite",
+ "anzeige_text": "Fiktive Beispielanzeige. Deine Aufgaben: Du entwickelst unsere Abrechnungs-APIs in Python (FastAPI) weiter, betreibst sie mit uns auf Kubernetes und verbesserst Tests und Deployments. Das bringst du mit: mehrere Jahre Erfahrung mit Python im Backend, relationale Datenbanken (PostgreSQL), Container und CI/CD. Wünschenswert: Go, Erfahrung mit Zahlungsverkehr. Wir bieten: 70–80 k, 30 Tage Urlaub, ein Tag pro Woche im Büro in Kreuzberg.",
+ "_quelle": "beispiel"
+}

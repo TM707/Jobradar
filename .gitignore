@@ -1,0 +1,22 @@
+# ---- Persönliche Daten: nie committen ----
+config.toml
+profil.md
+data/
+web/
+mappe/stammdaten.json
+mappe/stammdaten.vorher.json
+mappe/warteschlange.json
+mappe/bewerbungen/
+mappe/anhaenge/
+mappe/foto.*
+mappe/vorlagen/foto.*
+mappe/.chrome-profil/
+*.log
+
+# ---- Python / System ----
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.claude/

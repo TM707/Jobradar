@@ -1,0 +1,39 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bewerbungsmappen</title><link rel="stylesheet" href="/mappe/ui.css"></head><body>
+<header><a href="/" class="klein">← Jobradar</a><h1>Bewerbungsmappen</h1><div class="spacer"></div><a class="knopf" href="/mappe/stammdaten">Stammdaten bearbeiten</a></header>
+<div class="liste">
+ <div class="karte"><h2>Mappen</h2><div id="mappen" class="klein">Lade …</div></div>
+ <div class="karte"><h2>Neue Anzeige, die nicht im Jobradar steht</h2>
+  <div class="zeile2"><span class="klein">Firma</span><input type="text" id="firma"></div>
+  <div class="zeile2"><span class="klein">Stelle</span><input type="text" id="titel"></div>
+  <div class="zeile2"><span class="klein">Link zur Anzeige</span><input type="text" id="url" placeholder="am besten die Karriereseite oder Personio"></div>
+  <div class="zeile2"><span class="klein">Anrede</span><select id="anrede"><option value="">wie in der Anzeige</option><option>Du</option><option>Sie</option></select></div>
+  <label>Anzeigentext (optional, hilft der KI, wenn die Seite nicht lesbar ist)</label><textarea id="text" rows="6"></textarea>
+  <div style="margin-top:10px" class="feldzeile"><button class="haupt" id="anlegen">Mappe anlegen und KI entwerfen lassen</button><span class="zaehler" id="meld"></span></div>
+ </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+async function laden() {
+  const d = await (await fetch('/api/mappe/liste')).json();
+  const box = $('mappen'); box.innerHTML = '';
+  const ids = Object.keys(d);
+  if (!ids.length) { box.textContent = 'Noch keine Mappen. Im Jobradar bei einer Stelle auf „Bewerbung erstellen“ klicken.'; return; }
+  for (const id of ids) {
+    const m = d[id], row = document.createElement('div'); row.className = 'mappe karte';
+    row.innerHTML = `<div class="titel"><b></b><div class="klein"></div></div><span class="stand"></span>`;
+    row.querySelector('b').textContent = m.firma || id; row.querySelector('.klein').textContent = m.titel || '';
+    row.querySelector('.stand').textContent = m.stand;
+    const a = document.createElement('a'); a.className = 'knopf haupt'; a.href = '/mappe/' + id; a.textContent = 'Öffnen'; row.append(a);
+    for (const [k, n] of [['pdf_anschreiben', 'Anschreiben'], ['pdf_lebenslauf', 'Lebenslauf']]) if (m[k]) { const l = document.createElement('a'); l.className = 'knopf'; l.href = m[k]; l.textContent = '⬇ ' + n; row.append(l); }
+    box.append(row);
+  }
+}
+$('anlegen').onclick = async () => {
+  const body = { firma: $('firma').value, titel: $('titel').value, url: $('url').value, anrede: $('anrede').value, text: $('text').value };
+  const r = await fetch('/api/mappe/neu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json(); if (!r.ok) { $('meld').textContent = d.fehler || 'Fehler'; return; }
+  location.href = '/mappe/' + d.id;
+};
+laden();
+</script></body></html>

@@ -1,0 +1,96 @@
+{
+ "_hinweis": "Beispiel einer erfundenen Person. Beim ersten Start wird diese Datei nach stammdaten.json kopiert; dort (oder unter /mappe/stammdaten im Browser) die eigenen Daten eintragen. stammdaten.json steht in .gitignore.",
+ "person": {
+  "name": "Max Mustermann",
+  "adresse": "Musterstraße 1, 10115 Berlin",
+  "email": "max.mustermann@example.com",
+  "telefon": "+49 30 1234567",
+  "ort": "Berlin",
+  "foto": "vorlagen/foto-platzhalter.png",
+  "untertitel": "Backend-Entwicklung · Python · Cloud-Plattformen"
+ },
+ "berufserfahrung": [
+  {
+   "id": "beispiel-ag",
+   "zeit": "03.2021 – heute",
+   "titel": "Senior Backend Developer",
+   "firma": "Beispiel Logistik AG, Berlin",
+   "text": "Zahlungs- und Sendungs-APIs in Python (FastAPI) und PostgreSQL für 40 Partnerfirmen. Umzug von einer VM-Landschaft auf Kubernetes (GKE) geplant und umgesetzt. Fachliche Leitung eines Teams aus vier Entwickler:innen, Code-Reviews, Bereitschaftsdienst."
+  },
+  {
+   "id": "muster-media",
+   "zeit": "09.2017 – 02.2021",
+   "titel": "Software Developer",
+   "firma": "Muster Media GmbH, Hamburg",
+   "text": "Redaktionssystem und interne Werkzeuge in Python/Django und TypeScript. Einführung automatisierter Tests und Continuous Delivery (GitLab CI)."
+  },
+  {
+   "id": "werkstudent",
+   "zeit": "10.2015 – 08.2017",
+   "titel": "Werkstudent Softwareentwicklung",
+   "firma": "Fiktiv Data UG, Hamburg",
+   "text": "Datenimporte und kleine Webanwendungen in Python."
+  }
+ ],
+ "ausbildung": [
+  {
+   "id": "studium",
+   "zeit": "2013 – 2017",
+   "titel": "B.Sc. Informatik",
+   "firma": "Musterhochschule Hamburg",
+   "text": "Schwerpunkt verteilte Systeme. Abschlussarbeit über Ereignis-getriebene Architekturen."
+  }
+ ],
+ "skills": [
+  ["Sprachen", "Python, TypeScript, SQL, Go (Grundlagen)"],
+  ["Backend", "FastAPI, Django, PostgreSQL, Redis, REST und gRPC"],
+  ["Plattform", "Docker, Kubernetes, Terraform, Google Cloud, GitLab CI"],
+  ["Arbeitsweise", "Code-Reviews, testgetriebene Entwicklung, Bereitschaftsdienst"]
+ ],
+ "weiterbildungen": [
+  {
+   "id": "cka",
+   "zeit": "2023",
+   "titel": "Certified Kubernetes Administrator",
+   "firma": "Beispiel-Zertifizierungsstelle",
+   "text": ""
+  }
+ ],
+ "sprachen": "Deutsch (Muttersprache)\nEnglisch (fließend, C1)",
+ "ehrenamt": [
+  {
+   "id": "coderdojo",
+   "zeit": "seit 2019",
+   "titel": "Mentor",
+   "firma": "Programmiertreff für Kinder (fiktiv)",
+   "text": ""
+  }
+ ],
+ "hobbys": [
+  ["Hobbys", "Rennrad, Brettspiele"]
+ ],
+ "anhaenge": [
+  {
+   "id": "zeugnis",
+   "titel": "Arbeitszeugnis",
+   "datei": "anhaenge/Arbeitszeugnis.pdf",
+   "standard": true
+  }
+ ],
+ "fakten": [
+  "Seit 2021 Senior Backend Developer bei der Beispiel Logistik AG: Zahlungs- und Sendungs-APIs (Python, FastAPI, PostgreSQL) für 40 Partnerfirmen.",
+  "Umzug der Plattform von virtuellen Maschinen auf Kubernetes (GKE) geplant und in neun Monaten umgesetzt, ohne Ausfall im Live-Betrieb.",
+  "Fachliche Leitung eines Teams aus vier Entwickler:innen seit 2022 (keine disziplinarische Führung).",
+  "Bei Muster Media automatisierte Tests und Continuous Delivery eingeführt; Releases von monatlich auf mehrmals pro Woche.",
+  "Kein Studium außer B.Sc. Informatik. Keine Erfahrung mit SAP, Java oder Embedded-Systemen.",
+  "Englisch fließend (C1), arbeitet gern auf Englisch."
+ ],
+ "schreibregeln": [
+  "Du-Form nur, wenn die Anzeige duzt.",
+  "Technik konkret benennen (Sprachen, Frameworks), aber nur, was in den Fakten steht."
+ ],
+ "verbotene_formulierungen": [
+  "Rockstar",
+  "Ninja"
+ ]
+}

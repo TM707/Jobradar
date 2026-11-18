@@ -1,0 +1,583 @@
+#!/usr/bin/env python3
+"""Bewerbungsmappe für den Jobradar.
+
+Befehle:
+  mappe.py entwurf <id> [--neu]   Stelle übernehmen, Texte per Claude zuschneiden (falls noch keine), PDFs bauen
+  mappe.py vorbereiten <id>       nur Ordner + stelle.json anlegen (für eine Claude-Sitzung, die selbst schreibt)
+  mappe.py pdf <id>               PDFs aus unterlagen.json neu bauen
+  mappe.py liste                  Übersicht
+  mappe.py offen                  ids, für die eine Claude-Sitzung einen Entwurf schreiben soll
+  mappe.py demo                   Beispiel-Mappe aus mappe/beispiel/ anlegen und PDFs bauen (zum Ausprobieren)
+
+Web (über server.py): /mappe, /mappe/<id>, /mappe/stammdaten, /api/mappe/…
+"""
+import datetime as dt
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from gemeinsam import config, einrichten, finde_chrome, finde_claude, hintergrund_kwargs, utf8_ausgabe, venv_python  # noqa: E402
+
+BEW = HERE / "bewerbungen"
+STAMM = HERE / "stammdaten.json"
+STAMM_BEISPIEL = HERE / "stammdaten.example.json"
+VORL = HERE / "vorlagen"
+FONTS = VORL / "fonts"
+# Immer verboten, egal für wen (zusätzlich: stammdaten.json -> verbotene_formulierungen)
+VERBOTEN = ["hiermit bewerbe", "brenne für", "mit großem Interesse"]
+MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
+          "Dezember"]
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,59}$")
+MAX_BODY = 1_000_000
+
+
+# --------------------------------------------------------------------------- Daten
+def lies(p, default=None):
+    try:
+        return json.loads(Path(p).read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def schreib(p, obj):
+    p = Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(p)
+
+
+def stamm():
+    return lies(STAMM) or lies(STAMM_BEISPIEL, {})
+
+
+def foto_datei(sd=None):
+    """Pfad zum Bewerbungsfoto (relativ zu mappe/ in stammdaten.json -> person.foto) oder None."""
+    f = ((sd or stamm()).get("person") or {}).get("foto") or ""
+    p = HERE / f if f else None
+    return p if p and p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else None
+
+
+def namensteil(sd=None):
+    name = ((sd or stamm()).get("person") or {}).get("name") or "Bewerbung"
+    return firmenkurz(name) if name else "Bewerbung"
+
+
+
+def ordner(jid):
+    if not ID_RE.match(jid or ""):
+        raise ValueError(f"ungültige id: {jid!r}")
+    return BEW / jid
+
+
+def stelle_aus_jobradar(jid):
+    """Neueste Bewertungsdatei, in der die id vorkommt."""
+    for f in sorted((ROOT / "data" / "bewertungen").glob("*.json"), reverse=True):
+        for s in (lies(f, {}) or {}).get("stellen", []):
+            if str(s.get("id")) == jid:
+                return dict(s, _quelle=f.name)
+    return None
+
+
+def stelle(jid):
+    return lies(ordner(jid) / "stelle.json") or stelle_aus_jobradar(jid)
+
+
+def unterlagen(jid):
+    return lies(ordner(jid) / "unterlagen.json")
+
+
+def status(jid):
+    return lies(ordner(jid) / "status.json", {}) or {}
+
+
+def setze_status(jid, **kw):
+    st = status(jid)
+    st.update(kw)
+    schreib(ordner(jid) / "status.json", st)
+
+
+def firmenkurz(firma):
+    f = re.sub(r"\(.*?\)", " ", firma or "Firma")
+    f = re.sub(r"\b(gGmbH|GmbH|AG|SE|UG|KG|e\.\s?V\.|mbH|Co\.|&|haftungsbeschränkt|Germany|Deutschland)\b", " ", f)
+    teile = re.findall(r"[A-Za-zÄÖÜäöüß0-9]+", f)[:3]
+    s = "_".join(teile) or "Firma"
+    return s.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"}))
+
+
+def dateinamen(jid):
+    st = stelle(jid) or {}
+    k = firmenkurz(st.get("firma"))
+    n = namensteil()
+    return {"anschreiben": f"Anschreiben_{n}_{k}.pdf", "lebenslauf": f"Lebenslauf_{n}_{k}.pdf",
+            "komplett": f"Bewerbung_{n}_{k}_komplett.pdf"}
+
+
+def heute_lang():
+    d = dt.date.today()
+    return f"{d.day}. {MONATE[d.month - 1]} {d.year}"
+
+
+# --------------------------------------------------------------------------- HTML-Vorlagen
+def e(s):
+    return html.escape(str(s or ""))
+
+
+def kopf_html(titel, basis, screen, brief=False):
+    extra = "<style>@page { margin: 25mm 25mm 18mm 25mm; }</style>" if brief else ""
+    return (f'<!doctype html><html lang="de"><head><meta charset="utf-8"><title>{e(titel)}</title>'
+            f'<link rel="stylesheet" href="{basis}stil.css">{extra}</head><body class="{"screen" if screen else ""}">'
+            f'<div class="blatt{" brief-blatt" if brief else ""}">')
+
+
+def eintrag_html(x):
+    t = f'<div class="text">{e(x.get("text"))}</div>' if x.get("text") else ""
+    f = f'<div class="firma">{e(x.get("firma"))}</div>' if x.get("firma") else ""
+    return (f'<div class="eintrag"><div class="zeit">{e(x.get("zeit"))}</div><div class="inhalt">'
+            f'<div class="titel">{e(x.get("titel"))}</div>{f}{t}</div></div>')
+
+
+def zeilen_html(rows):
+    return "".join(f'<div class="eintrag zeile"><div class="zeit">{e(a)}</div><div class="inhalt">{e(b)}</div></div>'
+                   for a, b in rows)
+
+
+def lebenslauf_html(sd, u, basis="", screen=False):
+    ll = (u or {}).get("lebenslauf", {}) or {}
+    p = sd["person"]
+    aus = set(ll.get("ausblenden") or [])
+    over = {x.get("id"): x for x in (ll.get("eintraege") or []) if isinstance(x, dict)}
+
+    def liste(xs):
+        out = []
+        for x in xs:
+            if x.get("id") in aus:
+                continue
+            o = over.get(x.get("id"), {})
+            out.append(eintrag_html({**x, **{k: v for k, v in o.items() if v and k in ("text", "titel", "firma")}}))
+        return "".join(out)
+
+    skills = [r for r in (ll.get("skills") or []) if isinstance(r, list) and len(r) == 2 and r[0]] or sd["skills"]
+    sprachen = "<br>".join(e(z) for z in sd.get("sprachen", "").split("\n"))
+    fd = foto_datei(sd)
+    foto = f'<img src="{basis}foto{fd.suffix.lower()}" alt="">' if fd else ""
+    ut = [x.strip() for x in str(ll.get("untertitel") or p["untertitel"]).split("·") if x.strip()]
+    ut_html = " ".join(f'<span class="nw">{e(x)}{" ·" if i < len(ut) - 1 else ""}</span>' for i, x in enumerate(ut))
+    teile = [kopf_html("Lebenslauf " + p["name"], basis, screen),
+             f'<div class="kopf"><div><h1>{e(p["name"])}</h1><div class="unter">{ut_html}</div>'
+             f'<div class="kontakt">{e(p["adresse"])}<br>{e(p["email"])} · {e(p["telefon"])}</div></div>'
+             f'{foto}</div>',
+             f'<div class="abschnitt"><h2>Berufserfahrung</h2>{liste(sd["berufserfahrung"])}</div>',
+             f'<div class="abschnitt"><h2>Ausbildung</h2>{liste(sd["ausbildung"])}</div>',
+             f'<div class="abschnitt"><h2>Skills</h2>{zeilen_html(skills)}</div>',
+             f'<div class="abschnitt"><h2>Weiterbildungen</h2>{liste(sd["weiterbildungen"])}</div>',
+             f'<div class="abschnitt"><h2>Sprachen</h2><div class="eintrag zeile"><div class="zeit"></div><div class="inhalt">{sprachen}</div></div></div>']
+    if sd.get("ehrenamt"):
+        teile.append(f'<div class="abschnitt"><h2>Ehrenamt</h2>{liste(sd["ehrenamt"])}</div>')
+    if sd.get("hobbys"):
+        teile.append(f'<div class="abschnitt"><h2>Hobbys &amp; Lizenzen</h2>{zeilen_html(sd["hobbys"])}</div>')
+    teile.append("</div></body></html>")
+    return "".join(teile)
+
+
+def anschreiben_html(sd, u, basis="", screen=False):
+    a = (u or {}).get("anschreiben", {}) or {}
+    p = sd["person"]
+    datum = a.get("datum") or ", ".join(x for x in (p.get("ort"), heute_lang()) if x)
+    absaetze = "".join(f"<p>{e(x)}</p>" for x in (a.get("absaetze") or []) if str(x).strip())
+    return (kopf_html("Anschreiben " + p["name"], basis, screen, brief=True) +
+            f'<div class="brief"><div class="absender"><b>{e(p["name"])}</b><div>{e(p["adresse"])}<br>{e(p["email"])}<br>{e(p["telefon"])}</div></div>'
+            f'<div class="empf">{e(a.get("empfaenger"))}</div><div class="datum">{e(datum)}</div>'
+            f'<h3>{e(a.get("betreff"))}</h3><p>{e(a.get("anrede"))}</p>{absaetze}'
+            f'<div class="gruss">{e(a.get("gruss") or "Viele Grüße")}<br>{e(p["name"])}</div></div></div></body></html>')
+
+
+# --------------------------------------------------------------------------- PDF
+def seiten(pdf):
+    try:
+        from pypdf import PdfReader
+        return len(PdfReader(str(pdf)).pages)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def chrome_pdf(html_file, pdf_file):
+    chrome = finde_chrome()
+    if not chrome:
+        raise RuntimeError("Chrome/Edge nicht gefunden. Pfad in config.toml [werkzeuge] chrome oder "
+                           "Umgebungsvariable CHROME_PATH eintragen.")
+    prof = HERE / ".chrome-profil"
+    cmd = [chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           f"--user-data-dir={prof}", "--no-pdf-header-footer", "--virtual-time-budget=3000",
+           f"--print-to-pdf={pdf_file}", html_file.as_uri()]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+    if not pdf_file.exists():
+        raise RuntimeError("Chrome hat kein PDF erzeugt: " + (r.stderr or "")[-400:])
+
+
+def baue_pdfs(jid):
+    d = ordner(jid)
+    u = unterlagen(jid)
+    if not u:
+        raise RuntimeError("keine unterlagen.json")
+    sd = stamm()
+    druck = d / "druck"
+    druck.mkdir(parents=True, exist_ok=True)
+    shutil.copy(VORL / "stil.css", druck / "stil.css")
+    shutil.copytree(FONTS, druck / "fonts", dirs_exist_ok=True)
+    if fd := foto_datei(sd):
+        shutil.copy(fd, druck / f"foto{fd.suffix.lower()}")
+    (druck / "lebenslauf.html").write_text(lebenslauf_html(sd, u), encoding="utf-8")
+    (druck / "anschreiben.html").write_text(anschreiben_html(sd, u), encoding="utf-8")
+    n = dateinamen(jid)
+    for f in n.values():
+        (d / f).unlink(missing_ok=True)
+    chrome_pdf(druck / "anschreiben.html", d / n["anschreiben"])
+    chrome_pdf(druck / "lebenslauf.html", d / n["lebenslauf"])
+    hinweise = []
+    sa, sl = seiten(d / n["anschreiben"]), seiten(d / n["lebenslauf"])
+    if sa and sa > 1:
+        hinweise.append(f"Anschreiben hat {sa} Seiten – bitte kürzen.")
+    if sl and sl > 2:
+        hinweise.append(f"Lebenslauf hat {sl} Seiten – Texte kürzen.")
+    try:
+        from pypdf import PdfWriter
+        w = PdfWriter()
+        teile = [d / n["anschreiben"], d / n["lebenslauf"]]
+        anh = {a["id"]: a for a in sd.get("anhaenge", [])}
+        for aid in u.get("anhaenge") or []:
+            if aid in anh and (HERE / anh[aid]["datei"]).exists():
+                teile.append(HERE / anh[aid]["datei"])
+        for t in teile:
+            w.append(str(t))
+        with open(d / n["komplett"], "wb") as fh:
+            w.write(fh)
+    except Exception as ex:  # noqa: BLE001
+        hinweise.append(f"Gesamt-PDF fehlt: {ex}")
+    setze_status(jid, pdf_stand=time.strftime("%Y-%m-%d %H:%M"), hinweise=hinweise, seiten={"anschreiben": sa, "lebenslauf": sl})
+    return hinweise
+
+
+# --------------------------------------------------------------------------- Entwurf per Claude
+def vorbereiten(jid, stelle_obj=None):
+    d = ordner(jid)
+    d.mkdir(parents=True, exist_ok=True)
+    s = stelle_obj or stelle_aus_jobradar(jid) or lies(d / "stelle.json")
+    if not s:
+        raise RuntimeError(f"Stelle {jid} weder im Jobradar noch in der Mappe gefunden")
+    schreib(d / "stelle.json", s)
+    return s
+
+
+def pruefe_unterlagen(u):
+    fehler = []
+    a = u.get("anschreiben") or {}
+    if not a.get("betreff"):
+        fehler.append("betreff fehlt")
+    if not a.get("anrede"):
+        fehler.append("anrede fehlt")
+    if len([x for x in a.get("absaetze") or [] if str(x).strip()]) < 3:
+        fehler.append("zu wenige Absätze")
+    w = sum(len(str(x).split()) for x in a.get("absaetze") or [])
+    if w > 380:
+        fehler.append(f"Anschreiben zu lang ({w} Wörter)")
+    text = json.dumps(u, ensure_ascii=False).lower()
+    for bad in VERBOTEN + list(stamm().get("verbotene_formulierungen") or []):
+        if bad and bad.lower() in text:
+            fehler.append(f"verbotene Formulierung: {bad}")
+    return fehler
+
+
+def entwurf(jid, neu=False):
+    d = ordner(jid)
+    vorbereiten(jid)
+    if (d / "unterlagen.json").exists() and not neu:
+        print("unterlagen.json existiert schon – nur PDFs neu (für neuen Entwurf: --neu)")
+        return baue_pdfs(jid)
+    cb = finde_claude()
+    if not cb:
+        in_warteschlange(jid, "Claude-CLI nicht gefunden")
+        raise RuntimeError("Claude-CLI nicht gefunden (Claude Code installieren oder CLAUDE_PATH setzen). "
+                           "Der Auftrag liegt in der Warteschlange für den nächsten täglichen Lauf.")
+    setze_status(jid, laeuft=True, start=time.strftime("%H:%M:%S"), fehler="")
+    alt = d / "unterlagen.json"
+    vorher = alt.read_text(encoding="utf-8") if alt.exists() else None
+    prompt = (f"Lies ANLEITUNG.md in diesem Ordner vollständig und befolge sie für die Stelle mit der id {jid}. "
+              f"Die Stelle steht in bewerbungen/{jid}/stelle.json. Schreibe ausschließlich bewerbungen/{jid}/unterlagen.json. "
+              "Antworte am Ende mit einem Satz, was du zugeschnitten hast.")
+    log = d / "entwurf.log"
+    env = dict(os.environ)
+    env.pop("CLAUDECODE", None)
+    try:
+        modell = config().get("ki", {}).get("modell", "opus")
+        with open(log, "w", encoding="utf-8") as lf:
+            r = subprocess.run([cb, "-p", prompt, "--model", modell, "--permission-mode", "acceptEdits", "--add-dir", str(ROOT),
+                                "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch"],
+                               cwd=HERE, stdout=lf, stderr=subprocess.STDOUT, timeout=900, env=env)
+        u = unterlagen(jid)
+        logtext = log.read_text(encoding="utf-8", errors="replace")[-2000:]
+        if "Not logged in" in logtext or "/login" in logtext:
+            in_warteschlange(jid, "Claude-CLI nicht angemeldet")
+            raise RuntimeError("Claude Code ist nicht angemeldet. Auftrag liegt in der Warteschlange, "
+                               "der nächste Jobradar-Lauf schreibt ihn. Einmalig anmelden: siehe README.md")
+        if r.returncode != 0 or not u or (vorher is not None and alt.read_text(encoding="utf-8") == vorher):
+            raise RuntimeError(f"Claude hat keine neuen Unterlagen geschrieben (Code {r.returncode}), siehe entwurf.log")
+        fehler = pruefe_unterlagen(u)
+        u.setdefault("stand", "entwurf")
+        u["erstellt"] = time.strftime("%Y-%m-%d %H:%M")
+        schreib(alt, u)
+        hinweise = baue_pdfs(jid)
+        aus_warteschlange(jid)
+        setze_status(jid, laeuft=False, fehler="", pruefung=fehler)
+        return fehler + hinweise
+    except Exception as ex:
+        setze_status(jid, laeuft=False, fehler=str(ex))
+        raise
+
+
+WARTE = HERE / "warteschlange.json"
+
+
+def in_warteschlange(jid, grund=""):
+    w = lies(WARTE, {}) or {}
+    w[jid] = {"seit": time.strftime("%Y-%m-%d %H:%M"), "grund": grund}
+    schreib(WARTE, w)
+
+
+def aus_warteschlange(jid):
+    w = lies(WARTE, {}) or {}
+    if w.pop(jid, None) is not None:
+        schreib(WARTE, w)
+
+
+def offen():
+    """ids, für die eine Claude-Sitzung einen Entwurf schreiben soll: Warteschlange + Jobradar-Stellen mit fit >= 4 ohne Mappe."""
+    ids = list((lies(WARTE, {}) or {}).keys())
+    for f in sorted((ROOT / "data" / "bewertungen").glob("*.json"), reverse=True)[:7]:
+        for st in (lies(f, {}) or {}).get("stellen", []):
+            jid = str(st.get("id", ""))
+            if (st.get("fit") or 0) >= 4 and ID_RE.match(jid) and jid not in ids and not (BEW / jid / "unterlagen.json").exists():
+                ids.append(jid)
+    return ids
+
+
+def jobradar_markierung(jid):
+    return ((lies(ROOT / "data" / "status.json", {}) or {}).get(jid) or {}).get("s")
+
+
+def liste():
+    out = {}
+    if not BEW.exists():
+        return out
+    for d in sorted(BEW.iterdir()):
+        if not d.is_dir() or not (d / "stelle.json").exists():
+            continue
+        u = lies(d / "unterlagen.json") or {}
+        st = lies(d / "status.json", {}) or {}
+        s = lies(d / "stelle.json", {}) or {}
+        n = dateinamen(d.name)
+        stand = "läuft" if st.get("laeuft") else (u.get("stand") or ("fehler" if st.get("fehler") else "vorbereitet"))
+        if jobradar_markierung(d.name) == "beworben":
+            stand = "beworben"
+        out[d.name] = {"stand": stand, "firma": s.get("firma"), "titel": s.get("titel"),
+                       "pdf_lebenslauf": f"/mappe/{d.name}/pdf/{n['lebenslauf']}" if (d / n["lebenslauf"]).exists() else None,
+                       "pdf_anschreiben": f"/mappe/{d.name}/pdf/{n['anschreiben']}" if (d / n["anschreiben"]).exists() else None}
+    return out
+
+
+# --------------------------------------------------------------------------- Web
+def antwort(h, code, body, ctype="text/html; charset=utf-8", extra=None):
+    if isinstance(body, str):
+        body = body.encode()
+    h.send_response(code)
+    h.send_header("Content-Type", ctype)
+    h.send_header("Content-Length", str(len(body)))
+    for k, v in (extra or {}).items():
+        h.send_header(k, v)
+    h.end_headers()
+    h.wfile.write(body)
+    return True
+
+
+def body_json(h):
+    n = int(h.headers.get("Content-Length", 0) or 0)
+    if n > MAX_BODY:
+        raise ValueError("zu groß")
+    return json.loads(h.rfile.read(n) or b"{}")
+
+
+def starte_entwurf_hintergrund(jid, neu=True):
+    d = ordner(jid)
+    setze_status(jid, laeuft=True, start=time.strftime("%H:%M:%S"), fehler="")
+    args = [venv_python(), str(HERE / "mappe.py"), "entwurf", jid] + (["--neu"] if neu else [])
+    env = dict(os.environ, PYTHONUTF8="1")
+    with open(d / "hintergrund.log", "w", encoding="utf-8") as lf:
+        subprocess.Popen(args, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT, env=env, **hintergrund_kwargs())
+
+
+def neue_id(firma, titel):
+    base = re.sub(r"[^a-z0-9]+", "-", f"{firmenkurz(firma)}-{titel}".lower()
+                  .translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))).strip("-")[:40] or "stelle"
+    jid, i = base, 2
+    while (BEW / jid).exists():
+        jid, i = f"{base}-{i}", i + 1
+    return jid
+
+
+def handle(h):
+    path = urllib.parse.urlparse(h.path).path.rstrip("/") or "/"
+    meth = h.command
+    try:
+        if path == "/api/mappe/liste":
+            return h._json(200, liste())
+        if path == "/api/mappe/stammdaten":
+            if meth == "POST":
+                d = body_json(h)
+                if not isinstance(d, dict) or "person" not in d or "berufserfahrung" not in d:
+                    return h._json(400, {"fehler": "Stammdaten unvollständig"})
+                if STAMM.exists():
+                    shutil.copy(STAMM, HERE / "stammdaten.vorher.json")
+                schreib(STAMM, d)
+                return h._json(200, {"ok": True})
+            return h._json(200, stamm())
+        if path == "/api/mappe/neu" and meth == "POST":
+            d = body_json(h)
+            firma, titel = str(d.get("firma", "")).strip()[:120], str(d.get("titel", "")).strip()[:160]
+            if not firma or not titel:
+                return h._json(400, {"fehler": "Firma und Stelle angeben"})
+            jid = neue_id(firma, titel)
+            vorbereiten(jid, {"id": jid, "titel": titel, "firma": firma, "url": str(d.get("url", ""))[:500],
+                              "anzeige_text": str(d.get("text", ""))[:30000], "anrede": d.get("anrede") or "",
+                              "kontakt": {}, "adresse": "", "_quelle": "manuell"})
+            starte_entwurf_hintergrund(jid)
+            return h._json(200, {"id": jid})
+        m = re.match(r"^/api/mappe/([a-z0-9-]+)(?:/(\w+))?$", path)
+        if m:
+            jid, aktion = m.group(1), m.group(2) or ""
+            ordner(jid)
+            if aktion == "" and meth == "GET":
+                u0 = unterlagen(jid)
+                if u0 is not None and jobradar_markierung(jid) == "beworben" and u0.get("stand") != "beworben":
+                    u0["stand"] = "beworben"
+                    schreib(ordner(jid) / "unterlagen.json", u0)
+                return h._json(200, {"stelle": stelle(jid), "unterlagen": u0, "status": status(jid),
+                                     "dateien": dateinamen(jid), "stamm": stamm()})
+            if aktion == "speichern" and meth == "POST":
+                d = body_json(h)
+                if not isinstance(d, dict) or "anschreiben" not in d:
+                    return h._json(400, {"fehler": "unterlagen unvollständig"})
+                vorbereiten(jid)
+                schreib(ordner(jid) / "unterlagen.json", d)
+                hinweise = baue_pdfs(jid)
+                return h._json(200, {"ok": True, "hinweise": hinweise, "pruefung": pruefe_unterlagen(d)})
+            if aktion == "vorschau" and meth == "POST":
+                d = body_json(h)
+                u = d.get("unterlagen") or {}
+                fn = lebenslauf_html if d.get("art") == "lebenslauf" else anschreiben_html
+                return antwort(h, 200, fn(stamm(), u, basis="/mappe/", screen=True))
+            if aktion == "entwurf" and meth == "POST":
+                if status(jid).get("laeuft") and (ordner(jid) / "hintergrund.log").exists() and \
+                        time.time() - (ordner(jid) / "hintergrund.log").stat().st_mtime < 900:
+                    return h._json(409, {"fehler": "Entwurf läuft schon"})
+                vorbereiten(jid)
+                d = body_json(h)
+                u = unterlagen(jid)
+                if u is not None and d.get("notizen") is not None:
+                    u["notizen"] = str(d["notizen"])[:4000]
+                    schreib(ordner(jid) / "unterlagen.json", u)
+                starte_entwurf_hintergrund(jid)
+                return h._json(200, {"ok": True})
+            return h._json(404, {"fehler": "unbekannt"})
+        # Seiten
+        if path in ("/mappe", "/mappe/index.html"):
+            return antwort(h, 200, (VORL / "uebersicht.html").read_text(encoding="utf-8"))
+        if path == "/mappe/stammdaten":
+            return antwort(h, 200, (VORL / "stammdaten.html").read_text(encoding="utf-8"))
+        typen = {"css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "jpg": "image/jpeg",
+                 "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "ttf": "font/ttf"}
+        if path in ("/mappe/stil.css", "/mappe/editor.js", "/mappe/ui.css"):
+            f = VORL / path.rsplit("/", 1)[1]
+            return antwort(h, 200, f.read_bytes(), typen[f.suffix[1:]])
+        m = re.match(r"^/mappe/fonts/([\w.-]+\.ttf)$", path)
+        if m and (FONTS / m.group(1)).is_file():
+            return antwort(h, 200, (FONTS / m.group(1)).read_bytes(), typen["ttf"])
+        if re.match(r"^/mappe/foto\.\w+$", path):
+            fd = foto_datei()
+            if not fd:
+                return antwort(h, 404, "kein Foto", "text/plain; charset=utf-8")
+            return antwort(h, 200, fd.read_bytes(), typen[fd.suffix[1:].lower()])
+        m = re.match(r"^/mappe/([a-z0-9-]+)(?:/(vorschau|pdf)/([^/]+))?$", path)
+        if m:
+            jid, art, datei = m.group(1), m.group(2), urllib.parse.unquote(m.group(3) or "")
+            ordner(jid)
+            if not art:
+                return antwort(h, 200, (VORL / "editor.html").read_text(encoding="utf-8"))
+            if art == "vorschau":
+                sd, u = stamm(), unterlagen(jid) or {}
+                if datei == "lebenslauf":
+                    return antwort(h, 200, lebenslauf_html(sd, u, basis="/mappe/", screen=True))
+                if datei == "anschreiben":
+                    return antwort(h, 200, anschreiben_html(sd, u, basis="/mappe/", screen=True))
+            if art == "pdf" and datei in dateinamen(jid).values():
+                f = ordner(jid) / datei
+                if f.exists():
+                    disp = "inline" if "ansehen" in (urllib.parse.urlparse(h.path).query or "") else "attachment"
+                    return antwort(h, 200, f.read_bytes(), "application/pdf",
+                                   {"Content-Disposition": f'{disp}; filename="{datei}"'})
+            return antwort(h, 404, "nicht gefunden", "text/plain; charset=utf-8")
+    except ValueError as ex:
+        return h._json(400, {"fehler": str(ex)})
+    return False
+
+
+def demo():
+    """Legt die Beispiel-Mappe aus mappe/beispiel/ an (überschreibt nichts Eigenes) und baut die PDFs."""
+    jid = "beispiel"
+    d = ordner(jid)
+    d.mkdir(parents=True, exist_ok=True)
+    for f in ("stelle.json", "unterlagen.json"):
+        if not (d / f).exists():
+            shutil.copyfile(HERE / "beispiel" / f, d / f)
+    return jid, baue_pdfs(jid)
+
+
+# --------------------------------------------------------------------------- CLI
+if __name__ == "__main__":
+    utf8_ausgabe()
+    einrichten()
+    a = sys.argv[1:]
+    if not a:
+        print(__doc__)
+    elif a[0] == "entwurf" and len(a) > 1:
+        r = entwurf(a[1], neu="--neu" in a)
+        print("fertig", dateinamen(a[1]), "Hinweise:", r or "keine")
+    elif a[0] == "vorbereiten" and len(a) > 1:
+        vorbereiten(a[1])
+        print("vorbereitet:", ordner(a[1]))
+    elif a[0] == "pdf" and len(a) > 1:
+        u0 = unterlagen(a[1]) or {}
+        p0 = pruefe_unterlagen(u0) if u0 else ["keine unterlagen.json"]
+        h0 = baue_pdfs(a[1])
+        aus_warteschlange(a[1])
+        setze_status(a[1], laeuft=False, fehler="", pruefung=p0)
+        print("Prüfung:", p0 or "ok", "| Hinweise:", h0 or "keine", "|", dateinamen(a[1]))
+    elif a[0] == "offen":
+        print("\n".join(offen()) or "nichts offen")
+    elif a[0] == "demo":
+        jid, h0 = demo()
+        print("Beispiel-Mappe:", ordner(jid), "| Hinweise:", h0 or "keine", "|", dateinamen(jid))
+    elif a[0] == "liste":
+        print(json.dumps(liste(), ensure_ascii=False, indent=1))
+    else:
+        print(__doc__)

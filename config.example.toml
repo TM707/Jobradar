@@ -1,0 +1,87 @@
+# Jobradar – Einstellungen
+# Beim ersten Start wird diese Datei nach config.toml kopiert. Nur config.toml anpassen,
+# sie steht in .gitignore. Reguläre Ausdrücke in 'einfachen Anführungszeichen' (TOML-Literal, kein Escapen nötig),
+# Groß-/Kleinschreibung egal.
+#
+# Das Beispiel sucht für einen erfundenen Backend-Entwickler in Berlin (siehe profil.example.md).
+
+[server]
+port = 8765                    # http://localhost:8765 ; alternativ Umgebungsvariable JOBRADAR_PORT
+
+[werkzeuge]
+chrome = ""                    # leer = automatisch suchen (Chrome, Chromium, Edge); sonst voller Pfad zur .exe/App
+
+[ki]
+modell = "opus"                # Modell für "Neu entwerfen lassen" über das claude-CLI (opus, sonnet, …)
+
+[suche]
+tage = 3                       # nur Anzeigen der letzten n Tage (für "jobradar.py fetch" ohne Zahl)
+mindest_vorscore = 4           # was darunter liegt, landet nicht in den Kandidaten
+englisch_abzug = 0             # Punktabzug für überwiegend englische Anzeigen (z. B. 4, wenn Englisch stört)
+
+# Wunschorte: Anzeigen hier oder remote bleiben drin, alles andere fliegt raus (außer "Deutschland"/remote im Text).
+wunschorte = 'berlin'          # mehrere Orte mit | trennen, z. B. 'berlin|hamburg'
+
+# ------------------------------------------------------------------ Bundesagentur für Arbeit (offizielle Jobbörse)
+[arbeitsagentur]
+aktiv = true
+ort = "Berlin"
+umkreis_km = 40
+auch_homeoffice = true         # zusätzlich jede Suche bundesweit mit Homeoffice-Filter
+begriffe = [
+  "Softwareentwickler", "Software Engineer", "Backend Entwickler", "Python Entwickler",
+  "TypeScript", "Fullstack Entwickler", "Platform Engineer", "DevOps Engineer",
+  "Data Engineer", "Tech Lead",
+]
+
+# ------------------------------------------------------------------ Indeed + LinkedIn über python-jobspy
+[jobspy]
+aktiv = true
+ergebnisse_je_suche = 25
+begriffe = [
+  '"Python" Entwickler', '"Backend" Engineer', '"TypeScript"', '"Software Engineer"', '"Platform Engineer"',
+]
+# Jeder Begriff läuft auf jedem dieser Läufe. extra = Parameter für jobspy.scrape_jobs.
+laeufe = [
+  { seite = "indeed",   ort = "Berlin",          extra = { country_indeed = "germany", distance = 40 } },
+  { seite = "indeed",   ort = "Deutschland",     extra = { country_indeed = "germany", is_remote = true } },
+  { seite = "linkedin", ort = "Berlin, Germany", extra = {} },
+]
+
+# ------------------------------------------------------------------ Arbeitnow (Remote-/Englisch-lastige Startups)
+[arbeitnow]
+aktiv = true
+seiten = 3
+
+# ------------------------------------------------------------------ Filter
+[filter]
+# Titel, die nie passen
+ausschluss_titel = '''\b(ausbildung|azubi|auszubildende|praktik|werkstudent|working student|intern\b|internship|
+minijob|aushilfe|duales studium|trainee|bachelorand|masterand|abschlussarbeit|
+sap |abap|embedded|sps|mechatron|elektro|steuer|buchhalt|vertrieb|sales|außendienst|aussendienst|
+quereinst|umschulung|ohne berufserfahrung|berufseinstieg)'''
+# Firmen, die nie passen (z. B. Bildungsgutschein-Lockangebote, getarnte Personalvermittler)
+ausschluss_firma = 'beispiel-personalvermittlung|noch eine firma'
+
+# Vorsortierung: Muster im Titel (doppelt gewichtet) und Anfang der Beschreibung -> Punkte
+[[gewichte]]
+muster = 'python|typescript|node\.?js|go\b|golang|rust'
+punkte = 5
+[[gewichte]]
+muster = 'backend|platform|infrastruktur|api|cloud|aws|gcp|azure|kubernetes'
+punkte = 3
+[[gewichte]]
+muster = 'software ?(engineer|entwickler)|developer|fullstack|full-stack'
+punkte = 3
+[[gewichte]]
+muster = 'senior|lead|staff|principal'
+punkte = 1
+[[gewichte]]
+muster = 'remote|homeoffice|home-office|mobiles arbeiten|ortsunabhängig'
+punkte = 2
+[[gewichte]]
+muster = 'junior'
+punkte = -2
+[[gewichte]]
+muster = 'befristet'
+punkte = -1

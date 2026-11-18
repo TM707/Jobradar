@@ -1,0 +1,56 @@
+# Täglicher Jobradar-Lauf (Anleitung für Claude)
+
+Arbeitsordner: der Ordner, in dem diese Datei liegt. Alles auf Deutsch, knapp: Stichworte statt Fließtext.
+
+**Python des Projekts** (unten `PY`): Windows `.venv\Scripts\python.exe`, macOS/Linux `.venv/bin/python`.
+
+1. **Kontext lesen:** `profil.md` (Kriterien, schon beworben/abgelehnt), `data/status.json` (Markierungen der Person:
+   `nein` = passt nicht → ähnliche Stellen künftig strenger bewerten; `merken`/`beworben` = so etwas mag sie),
+   `data/bewerbungen.json` (falls vorhanden).
+2. **Sammeln:** `PY jobradar.py fetch` (dauert einige Minuten, im Hintergrund laufen lassen).
+   Ergebnis: `data/kandidaten/<heute>.json` – nur neue, grob vorsortierte Anzeigen (Feld `vorscore`).
+   Suchbegriffe, Orte und Gewichte stehen in `config.toml`.
+3. **Ergänzen per Websuche** (3–5 gezielte Suchen passend zu `profil.md`, z. B. Rolle + Ort, Rolle + „remote“,
+   Karriereseiten passender Arbeitgeber, öffentliche Stellen über service.bund.de/interamt). Nur Anzeigen der letzten ~2 Wochen.
+4. **Bewerten:** Jede plausible Anzeige (vorscore hoch oder Titel passt) gegen `profil.md` prüfen. Für alles mit möglicher Passung ≥ 3
+   die Anzeige öffnen (WebFetch) – möglichst an der **Quelle** (Karriereseite/ATS des Arbeitgebers, `url_extern` bei der Arbeitsagentur).
+   Prüfen: noch online? Ort/Remote-Anteil, Sprache, Gehalt, Befristung, Frist.
+   **Muss-Kriterien-Check (Pflicht, vor jeder Note):** den Abschnitt „Das bringen Sie mit / Dein Profil“ Punkt für Punkt
+   gegen „Formale Fakten“ in `profil.md` legen. Wird ein Studienfach, Branchenerfahrung, Führung, eine Mindestzahl an Jahren,
+   eine Technik oder eine Sprache verlangt, die laut Profil fehlt → `muss_ok: false` und **höchstens Note 3**.
+   Bei zwei oder mehr verfehlten Muss-Punkten nur in `aussortiert`, mit dem Grund „Muss: …“.
+   „Wünschenswert/idealerweise/von Vorteil“ zählt nicht als Muss. Keine Brücken schönreden.
+   Passung: 5 = sofort bewerben · 4 = starkes Match · 3 = vielleicht, mit klarem Haken · ≤ 2 nicht aufnehmen (nur in `aussortiert`).
+   Keine Duplikate zu bereits bewerteten Stellen (alle Dateien in `data/bewertungen/` durchsuchen) und zu „schon beworben/abgelehnt“.
+5. **Schreiben:** `data/bewertungen/<heute>.json`:
+   ```json
+   {"datum":"YYYY-MM-DD","gesichtet":123,"quellen":["Arbeitsagentur","Indeed","LinkedIn","Websuche"],
+    "fazit":"1–2 kurze Sätze: was heute wirklich zählt.",
+    "stellen":[{"id":"<id aus kandidaten oder eigener kurzer slug>","titel":"…","firma":"…","ort":"Berlin-Mitte",
+      "arbeitsmodell":"remote | hybrid 2 Tage Büro | vor Ort","gehalt":"60–70 k (Anzeige) | k. A.","url":"<Quelle beim Arbeitgeber>",
+      "fit":5,"muss_ok":true,"warum":["max. 3 Stichpunkte, je ≤ 10 Wörter, konkret zur Erfahrung laut Profil"],"haken":["max. 2"],
+      "naechster_schritt":"z. B. Bewerben bis 30.11. über Personio, Du-Anrede","frist":"30.11.","geprueft":true,
+      "anzeige_text":"Aufgaben + Anforderungen + Benefits aus der Originalanzeige, wörtlich, max. 5000 Zeichen (für fit ≥ 4 Pflicht)",
+      "anrede":"Du | Sie","kontakt":{"name":"…","rolle":"…","email":"…"},
+      "adresse":"Firmenanschrift laut Anzeige/Impressum","bewerbungsweg":"Personio-Formular | E-Mail | Portal (Link)"}],
+    "aussortiert":["Titel – Firma (Grund in 2–4 Wörtern)"]}
+   ```
+   `id`: nur Kleinbuchstaben, Ziffern und Bindestriche. Lieber 3 ehrliche Treffer als 15 schwache.
+   Wenn heute nichts passt: `stellen` leer, Fazit sagt das.
+5b. **Bewerbungsmappe:** `PY mappe/mappe.py offen` listet die ids, die einen Entwurf brauchen
+   (fit ≥ 4 ohne Mappe aus den letzten 7 Tagen + Aufträge aus `mappe/warteschlange.json`, die per Knopf angestoßen wurden).
+   Für jede id schreibst du die Texte selbst:
+   1. `PY mappe/mappe.py vorbereiten <id>`
+   2. `mappe/ANLEITUNG.md` vollständig lesen, dann `mappe/bewerbungen/<id>/unterlagen.json` selbst schreiben
+      (Impressum-Anschrift per WebFetch prüfen). Existiert die Datei schon: nur nach `notizen` überarbeiten, der Text
+      der Person bleibt Grundlage. Muss-Kriterien-Regel gilt auch hier: nichts behaupten, was nicht in `fakten` steht.
+   3. `PY mappe/mappe.py pdf <id>` – baut die PDFs, prüft Länge und verbotene Wörter, nimmt die id aus der Warteschlange.
+      Meldet es „Anschreiben hat 2 Seiten“: kürzen und Schritt 3 wiederholen.
+   Nichts abschicken. Im Kurzbericht erwähnen, welche Mappen neu sind.
+6. **Anzeigen:** `PY jobradar.py render`, danach `PY jobradar.py oeffnen` (öffnet http://localhost:<port>/;
+   antwortet der Server nicht, `web/index.html` direkt öffnen und auf `start.ps1` / `start.sh` hinweisen).
+7. **Kurzbericht** als Abschluss: Anzahl starke Treffer + die Top 3 in je einer Zeile.
+
+## Gesicherte Ausschreibungen
+Wird in der Übersicht „Beworben“ geklickt, sichert der Server die Anzeige automatisch nach `data/ausschreibungen/<id>/`
+(PDF, Text, Zusammenfassung). Nachträglich sichern: `PY archiv.py alle`. Gesicherte Dateien nie überschreiben oder löschen.

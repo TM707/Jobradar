@@ -1,0 +1,60 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stammdaten</title><link rel="stylesheet" href="/mappe/ui.css">
+<style>.gruppe{border-left:3px solid var(--linie);padding-left:10px;margin:8px 0}.knoepfe{display:flex;gap:6px;margin:4px 0}</style></head><body>
+<header><a href="/mappe" class="klein">← Mappen</a><h1>Stammdaten</h1><span class="klein">Gilt für alle künftigen Mappen. Fakten = das Einzige, was die KI über dich behaupten darf.</span><div class="spacer"></div><button class="haupt" id="speichern">Speichern</button></header>
+<div class="liste"><div id="meld"></div><div id="form"></div></div>
+<script>
+const $ = id => document.getElementById(id);
+const NAMEN = { person: 'Person', berufserfahrung: 'Berufserfahrung', ausbildung: 'Ausbildung', skills: 'Skills (Bezeichnung, Text)', weiterbildungen: 'Weiterbildungen',
+  sprachen: 'Sprachen', ehrenamt: 'Ehrenamt', hobbys: 'Hobbys & Lizenzen', anhaenge: 'Anhänge (PDF-Pfad relativ zu mappe/)', fakten: 'Fakten für die KI (je Zeile ein belegter Fakt)',
+  zeit: 'Zeitraum', titel: 'Titel', firma: 'Firma / Zeile 2', text: 'Text', id: 'Kürzel', untertitel: 'Standard-Untertitel', datei: 'Datei', standard: 'standardmäßig anhängen',
+  schreibregeln: 'Persönliche Schreibregeln für die KI (je Zeile eine)', verbotene_formulierungen: 'Verbotene Formulierungen (prüft der PDF-Bau)',
+  name: 'Name', adresse: 'Adresse (eine Zeile)', email: 'E-Mail', telefon: 'Telefon', ort: 'Ort (fürs Datum im Brief)', foto: 'Foto (Pfad relativ zu mappe/, leer = ohne Foto)' };
+let daten;
+function feld(wert, setze, lang) {
+  if (typeof wert === 'boolean') { const c = document.createElement('input'); c.type = 'checkbox'; c.checked = wert; c.onchange = () => setze(c.checked); return c; }
+  const t = document.createElement(lang || String(wert).length > 70 ? 'textarea' : 'input');
+  if (t.tagName === 'INPUT') t.type = 'text'; else t.rows = Math.min(6, Math.ceil(String(wert).length / 90) + 1);
+  t.value = wert; t.oninput = () => setze(t.value); return t;
+}
+function baue(obj, box) {
+  for (const k of Object.keys(obj)) {
+    if (k.startsWith('_')) continue;
+    const v = obj[k], g = document.createElement('div'); g.className = 'karte';
+    g.innerHTML = `<h2></h2>`; g.querySelector('h2').textContent = NAMEN[k] || k;
+    if (Array.isArray(v)) liste(v, g, k); else if (v && typeof v === 'object') objekt(v, g); else g.append(feld(v, x => obj[k] = x, k === 'sprachen' ? 'textarea' : null));
+    box.append(g);
+  }
+}
+function objekt(o, box) {
+  for (const k of Object.keys(o)) { const l = document.createElement('label'); l.textContent = NAMEN[k] || k; box.append(l, feld(o[k], x => o[k] = x, k === 'text' ? 'textarea' : null)); }
+}
+function liste(arr, box, name) {
+  const inner = document.createElement('div'); box.append(inner);
+  const male = () => {
+    inner.innerHTML = '';
+    arr.forEach((x, i) => {
+      const g = document.createElement('div'); g.className = 'gruppe';
+      if (Array.isArray(x)) { const z = document.createElement('div'); z.className = 'zeile2'; z.append(feld(x[0], v => x[0] = v), feld(x[1], v => x[1] = v)); g.append(z); }
+      else if (x && typeof x === 'object') objekt(x, g);
+      else g.append(feld(x, v => arr[i] = v, 'textarea'));
+      const kn = document.createElement('div'); kn.className = 'knoepfe';
+      for (const [t, f] of [['↑', () => i > 0 && arr.splice(i - 1, 0, arr.splice(i, 1)[0])], ['↓', () => i < arr.length - 1 && arr.splice(i + 1, 0, arr.splice(i, 1)[0])], ['entfernen', () => confirm('Wirklich entfernen?') && arr.splice(i, 1)]]) {
+        const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); male(); }; kn.append(b);
+      }
+      g.append(kn); inner.append(g);
+    });
+    const neu = document.createElement('button'); neu.textContent = '+ hinzufügen';
+    neu.onclick = () => { const v = arr[0]; arr.push(Array.isArray(v) ? ['', ''] : (v && typeof v === 'object') ? Object.fromEntries(Object.keys(v).map(k => [k, typeof v[k] === 'boolean' ? false : ''])) : ''); male(); };
+    inner.append(neu);
+  };
+  male();
+}
+async function laden() { daten = await (await fetch('/api/mappe/stammdaten')).json(); $('form').innerHTML = ''; baue(daten, $('form')); }
+$('speichern').onclick = async () => {
+  for (const g of ['berufserfahrung', 'ausbildung', 'weiterbildungen', 'ehrenamt']) (daten[g] || []).forEach((x, i) => { if (!x.id) x.id = (g.slice(0, 4) + '-' + i + '-' + Date.now().toString(36)); });
+  const r = await fetch('/api/mappe/stammdaten', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) });
+  $('meld').innerHTML = `<div class="hinweis ${r.ok ? 'ok' : 'fehler'}">${r.ok ? 'Gespeichert. Gilt ab der nächsten Mappe; bestehende Mappen übernehmen es beim nächsten „Speichern & PDFs bauen“.' : 'Fehler beim Speichern'}</div>`;
+};
+laden();
+</script></body></html>
