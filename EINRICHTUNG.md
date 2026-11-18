@@ -28,6 +28,8 @@ Eine Person richtet den Jobradar ein und hat ihre Unterlagen hochgeladen. Du lie
 - `suche.stufen`: aus Berufsjahren und Titeln ableiten: `junior` (< 2 Jahre), `mid`, `senior` (≥ 5 Jahre oder Titel),
   `lead` (belegte Führung). Meist zwei Stufen.
 - `suche.ausschluesse`: Bereiche, die laut Unterlagen offensichtlich nicht passen oder nicht gewollt sind (höchstens 6).
+  **Einzelne Wörter, wie sie in Stellentiteln stehen** („Frontend“, „SAP“, „Java“), keine Wortgruppen wie
+  „Frontend-Entwicklung“: Jeder Eintrag wirft jede Stelle raus, deren Titel ihn enthält.
 - `profil`: kurze Stichpunkte für das Suchprofil (Wer, was passt, formale Fakten wie Abschluss, Jahre, Sprachen).
 
 ## Format `vorschlag.json`

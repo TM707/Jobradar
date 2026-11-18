@@ -400,9 +400,24 @@ def vorschlag_pruefen(v):
     s["rollen"] = [r for r in s["rollen"] if str(r.get("begriff", "")).strip()]
     for k in ("stichworte", "ausschluesse", "stufen", "sprachen", "wunschorte"):
         s[k] = [str(x) for x in s.get(k) or [] if str(x).strip()]
+    s["ausschluesse"] = ausschluesse_kuerzen(s["ausschluesse"])
     v["ton"] = [str(x) for x in v.get("ton") or [] if str(x).strip()]
     v["fragen"] = [str(x) for x in v.get("fragen") or [] if str(x).strip()]
     return v
+
+
+def ausschluesse_kuerzen(xs):
+    """Ausschlüsse greifen auf Stellentitel. „Frontend-Entwicklung“ oder „Werkstudent und Praktikum“ träfen dort nie,
+    deshalb: Aufzählungen trennen und Bindestrich-Zusätze kappen („SAP-Beratung“ -> „SAP“)."""
+    out = []
+    for x in xs:
+        for teil in re.split(r"\s+(?:und|oder)\s+|[,/;]", str(x)):
+            teil = teil.strip()
+            teil = re.sub(r"-(entwicklung|beratung|systeme?|bereich|stellen?|positionen?|rollen?|themen|branche|umfeld|jobs?)$", "",
+                          teil, flags=re.I)
+            if teil and teil.lower() not in (o.lower() for o in out):
+                out.append(teil)
+    return out
 
 
 def zeugnisse_als_anhaenge():
