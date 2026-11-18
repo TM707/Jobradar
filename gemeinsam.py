@@ -76,6 +76,47 @@ def modus():
     return "beobachten" if m.startswith("beobacht") else "aktiv"
 
 
+# Umgebungsvariablen, mit denen Claude Code statt der Abo-Anmeldung einen anderen, pro Aufruf bezahlten Zugang nimmt
+FREMDZUGANG = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
+
+
+def ki():
+    """Wie der Jobradar Claude nutzt, aus config.toml -> [ki]. Siehe docs/HANDBUCH.md, „Claude verbinden“.
+
+    zugang  "abo" (Standard): Anmeldung von Claude Code mit einem claude.ai-Konto (Pro/Max). Ein gesetzter
+                              ANTHROPIC_API_KEY wird für Jobradar-Aufrufe ausgeblendet, damit nichts pro Aufruf kostet.
+            "api":            Anthropic-API-Schlüssel (ANTHROPIC_API_KEY oder api_key in config.toml), bezahlt pro Aufruf.
+            "aus":            ohne KI. Der Jobradar sammelt und sortiert nur vor, Entwürfe schreibst du selbst.
+    umfang  "voll" (Standard) oder "sparsam" für kleine Abos: Sonnet statt Opus, kürzere Läufe, wenige Entwürfe."""
+    c = config().get("ki", {})
+    zugang = str(c.get("zugang", "abo")).strip().lower()
+    zugang = zugang if zugang in ("abo", "api", "aus") else "abo"
+    umfang = "sparsam" if str(c.get("umfang", "voll")).strip().lower().startswith("spar") else "voll"
+    modell = str(c.get("modell") or "").strip() or ("sonnet" if umfang == "sparsam" else "opus")
+    std_entwuerfe = 2 if umfang == "sparsam" else 0
+    return {"zugang": zugang, "umfang": umfang, "modell": modell,
+            "max_entwuerfe_je_lauf": int(c.get("max_entwuerfe_je_lauf", std_entwuerfe) or 0),
+            "api_key_gesetzt": bool(os.environ.get("ANTHROPIC_API_KEY") or str(c.get("api_key") or "").strip())}
+
+
+def ki_umgebung():
+    """Umgebung für einen Aufruf des claude-CLI passend zu [ki] zugang."""
+    env = dict(os.environ, PYTHONUTF8="1")
+    env.pop("CLAUDECODE", None)  # sonst hält sich das CLI für eine verschachtelte Sitzung
+    k = ki()
+    if k["zugang"] == "abo":
+        for v in FREMDZUGANG:
+            env.pop(v, None)
+    elif k["zugang"] == "api":
+        schluessel = str(config().get("ki", {}).get("api_key") or "").strip()
+        if schluessel:
+            env["ANTHROPIC_API_KEY"] = schluessel
+        if not env.get("ANTHROPIC_API_KEY") and not any(env.get(v) for v in FREMDZUGANG[1:]):
+            raise RuntimeError("[ki] zugang = \"api\", aber kein API-Schlüssel: ANTHROPIC_API_KEY setzen "
+                               "oder api_key in config.toml eintragen.")
+    return env
+
+
 def fakt_text(f):
     """Ein Eintrag in stammdaten.json -> fakten ist ein Text oder {"text": …, "datum": "JJJJ-MM-TT"}."""
     return str(f.get("text") or "").strip() if isinstance(f, dict) else str(f or "").strip()

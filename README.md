@@ -13,12 +13,14 @@
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1f6f5c">
   <img alt="Lokal, ohne Cloud" src="https://img.shields.io/badge/Daten-bleiben%20lokal-1f6f5c">
   <img alt="Claude Code" src="https://img.shields.io/badge/KI-Claude%20Code-1f6f5c">
+  <img alt="Abo, API oder ohne KI" src="https://img.shields.io/badge/Abo%20%C2%B7%20API%20%C2%B7%20ohne%20KI-1f6f5c">
 </p>
 
 <p align="center">
   <a href="#in-fünf-minuten-startklar">Schnellstart</a> ·
   <a href="#was-du-bekommst">Funktionen</a> ·
   <a href="#ehrlich-und-in-deiner-hand">Ehrlich und sicher</a> ·
+  <a href="#claude-und-kosten">Claude und Kosten</a> ·
   <a href="docs/HANDBUCH.md">Handbuch</a>
 </p>
 
@@ -147,7 +149,8 @@ Dazu: **Dunkelmodus**, schmale Fenster und Bedienung per Tastatur.
 ## In fünf Minuten startklar
 
 Du brauchst **Python 3.11+**, **Chrome oder Edge** (unter Windows schon da) und
-**[Claude Code](https://claude.com/claude-code)**: einmal `claude` starten und `/login` eingeben.
+**[Claude Code](https://claude.com/claude-code)**: einmal `claude` starten, `/login` eingeben und im Browser mit
+deinem claude.ai-Konto bestätigen. Das ist die ganze Verbindung, ein API-Schlüssel ist nicht nötig.
 
 **Windows** (PowerShell im Projektordner):
 
@@ -172,11 +175,20 @@ auswerten lassen, prüfen, Suche festlegen, ersten Lauf starten.
 **Täglich automatisch:** als geplante Aufgabe in der Claude-Desktop-App, über die Windows-Aufgabenplanung
 (`taeglich.ps1`) oder per cron (`taeglich.sh`). Wie das geht, steht im [Handbuch](docs/HANDBUCH.md#der-tägliche-lauf).
 
-## Kosten
+## Claude und Kosten
 
-Kein API-Schlüssel nötig: Alles läuft über dein **Claude-Abo** (Pro oder Max). Ein täglicher Lauf mit ein paar
-Anschreiben verbraucht spürbar Kontingent, der Zähler zeigt dir wie viel. Die Jobquellen sind kostenlos.
-Sparsamer wird es mit `modell = "sonnet"` oder dem Beobachtungsmodus, Details im [Handbuch](docs/HANDBUCH.md#kosten).
+Der Jobradar ruft im Hintergrund dein angemeldetes Claude Code auf. Was das kostet, legst du in `config.toml` fest:
+
+| Du hast … | Einstellung | Was passiert |
+|---|---|---|
+| Claude **Max** | `zugang = "abo"` (Standard) | alles inklusive, verbraucht Abo-Kontingent |
+| Claude **Pro** | `zugang = "abo"`, `umfang = "sparsam"` | Sonnet statt Opus, kürzere Läufe, höchstens zwei Anschreiben pro Tag |
+| nur einen **API-Schlüssel** | `zugang = "api"` | bezahlt pro Aufruf, der Zähler zeigt echte Kosten |
+| **nichts davon** | `zugang = "aus"` | sammeln und vorsortieren ohne KI, schreiben tust du selbst |
+
+Ein gesetzter `ANTHROPIC_API_KEY` wird im Abo-Modus ausgeblendet, damit nicht aus Versehen pro Aufruf abgerechnet wird.
+Ist das Kontingent leer, meldet der Lauf das und holt offene Anschreiben beim nächsten Mal nach. Die Jobquellen sind
+kostenlos. Alles Weitere: [Handbuch, Claude verbinden](docs/HANDBUCH.md#claude-verbinden).
 
 ## Mehr
 

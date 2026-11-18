@@ -33,7 +33,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 import gemeinsam  # noqa: E402
 import kosten  # noqa: E402
-from gemeinsam import DATA, MAPPE, WINDOWS, finde_claude, hintergrund_kwargs, utf8_ausgabe, venv_python  # noqa: E402
+from gemeinsam import DATA, MAPPE, finde_claude, hintergrund_kwargs, utf8_ausgabe, venv_python  # noqa: E402
 
 EIN = DATA / "einrichtung"
 ABLAGE, TEXTE, BILDER = EIN / "unterlagen", EIN / "text", EIN / "bilder"
@@ -755,10 +755,8 @@ def erster_lauf():
             kosten.erfassen("tageslauf", {"total_cost_usd": 1.12, "duration_ms": 3000,
                                           "usage": {"input_tokens": 120000, "output_tokens": 9000}}, {"attrappe": True})
         else:
-            py = ".venv/Scripts/python.exe" if WINDOWS else ".venv/bin/python"
-            kosten.ki_aufruf("Lies TAGESLAUF.md vollständig und führe den täglichen Jobradar-Lauf für heute aus.", "tageslauf",
-                             log=DATA / "erster_lauf.log", timeout=3600,
-                             tools=("Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch", f"Bash({py}:*)"))
+            import taeglich
+            taeglich.lauf(log=DATA / "erster_lauf.log")
         status(lauf={"laeuft": False, "ende": jetzt()})
     except Exception as ex:  # noqa: BLE001
         status(lauf={"laeuft": False, "ende": jetzt(), "fehler": str(ex)[:400]})
@@ -782,6 +780,11 @@ def laeuft_noch(st, grenze=1500):
         return False
 
 
+def _ki_info():
+    k = gemeinsam.ki()
+    return {"zugang": k["zugang"], "umfang": k["umfang"], "modell": k["modell"], "api_key": k["api_key_gesetzt"]}
+
+
 def zustand():
     st = status()
     if st.get("laeuft") and not laeuft_noch(st):
@@ -795,7 +798,7 @@ def zustand():
             "stand": {"stammdaten_eigen": stamm_eigen(), "stammdaten_uebernommen": st.get("stammdaten_uebernommen"),
                       "suche_gespeichert": bool((lies_toml(CONFIG) or {}).get("einrichtung", {}).get("rollen")),
                       "profil_vorhanden": PROFIL.exists()},
-            "ki": {"claude": bool(finde_claude()) or attrappe(), "attrappe": attrappe(),
+            "ki": {"claude": bool(finde_claude()) or attrappe(), "attrappe": attrappe(), **_ki_info(),
                    "max_usd": float(gemeinsam.config().get("ki", {}).get("max_usd_einrichtung", 3) or 3)}}
 
 
@@ -858,8 +861,10 @@ def handle(h):
                 return h._json(409, {"fehler": "Die Auswertung läuft schon."})
             if not index():
                 raise ValueError("Bitte zuerst Unterlagen hochladen.")
+            if gemeinsam.ki()["zugang"] == "aus" and not attrappe():
+                raise ValueError("Die KI ist ausgeschaltet ([ki] zugang = \"aus\"). Trag deine Daten unter Stammdaten selbst ein.")
             if not (finde_claude() or attrappe()):
-                raise ValueError("Claude Code ist nicht installiert. Siehe docs/HANDBUCH.md, Abschnitt Voraussetzungen.")
+                raise ValueError("Claude Code ist nicht installiert. Siehe docs/HANDBUCH.md, Abschnitt „Claude verbinden“.")
             status(laeuft=True, start=jetzt(), fehler="", fertig=False)
             hintergrund("auswerten")
             return h._json(200, {"ok": True})
@@ -871,8 +876,8 @@ def handle(h):
         if aktion == "lauf":
             if laeuft_noch(status().get("lauf") or {}):
                 return h._json(409, {"fehler": "Der Lauf läuft schon."})
-            if not (finde_claude() or attrappe()):
-                raise ValueError("Claude Code ist nicht installiert. Siehe docs/HANDBUCH.md, Abschnitt Voraussetzungen.")
+            if not (finde_claude() or attrappe() or gemeinsam.ki()["zugang"] == "aus"):
+                raise ValueError("Claude Code ist nicht installiert. Siehe docs/HANDBUCH.md, Abschnitt „Claude verbinden“.")
             status(lauf={"laeuft": True, "start": jetzt()})
             hintergrund("lauf")
             return h._json(200, {"ok": True})

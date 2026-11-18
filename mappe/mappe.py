@@ -28,9 +28,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from gemeinsam import (config, einrichten, fakt_text, fakten_stand, finde_chrome, finde_claude,  # noqa: E402
-                       hintergrund_kwargs, modus, utf8_ausgabe, venv_python)
-from kosten import ki_aufruf  # noqa: E402
+from gemeinsam import (einrichten, fakt_text, fakten_stand, finde_chrome,  # noqa: E402
+                       hintergrund_kwargs, ki, modus, utf8_ausgabe, venv_python)
+from kosten import KiNichtVerfuegbar, ki_aufruf  # noqa: E402
 
 BEW = HERE / "bewerbungen"
 STAMM = HERE / "stammdaten.json"
@@ -323,11 +323,6 @@ def entwurf(jid, neu=False):
     if (d / "unterlagen.json").exists() and not neu:
         print("unterlagen.json existiert schon – nur PDFs neu (für neuen Entwurf: --neu)")
         return baue_pdfs(jid)
-    cb = finde_claude()
-    if not cb:
-        in_warteschlange(jid, "Claude-CLI nicht gefunden")
-        raise RuntimeError("Claude-CLI nicht gefunden (Claude Code installieren oder CLAUDE_PATH setzen). "
-                           "Der Auftrag liegt in der Warteschlange für den nächsten täglichen Lauf.")
     setze_status(jid, laeuft=True, start=time.strftime("%H:%M:%S"), fehler="")
     alt = d / "unterlagen.json"
     vorher = alt.read_text(encoding="utf-8") if alt.exists() else None
@@ -339,12 +334,12 @@ def entwurf(jid, neu=False):
         try:  # kosten.ki_aufruf ruft das claude-CLI mit JSON-Ausgabe auf und erfasst den Verbrauch für den Zähler
             ki_aufruf(prompt, "entwurf", cwd=HERE, log=log, timeout=900,
                       tools=("Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch"))
-        except RuntimeError as ex:
-            if "nicht angemeldet" in str(ex):
-                in_warteschlange(jid, "Claude-CLI nicht angemeldet")
-                raise RuntimeError("Claude Code ist nicht angemeldet. Auftrag liegt in der Warteschlange, "
-                                   "der nächste Jobradar-Lauf schreibt ihn. Einmalig anmelden: siehe README.md") from ex
-            raise
+        except KiNichtVerfuegbar as ex:
+            if ki()["zugang"] == "aus":
+                raise RuntimeError(f"{ex} Den Entwurf schreibst du dann selbst: links in die Felder, "
+                                   "dann „Speichern & PDFs bauen“.") from ex
+            in_warteschlange(jid, str(ex)[:120])
+            raise RuntimeError(f"{ex} Der Auftrag liegt in der Warteschlange, der nächste Lauf schreibt ihn.") from ex
         u = unterlagen(jid)
         if not u or (vorher is not None and alt.read_text(encoding="utf-8") == vorher):
             raise RuntimeError("Claude hat keine neuen Unterlagen geschrieben, siehe entwurf.log")
@@ -380,14 +375,17 @@ def offen():
     """ids, für die eine Claude-Sitzung einen Entwurf schreiben soll: Warteschlange + Jobradar-Stellen mit fit >= 4 ohne Mappe.
     Im Beobachtungsmodus nur die Warteschlange: Entwürfe entstehen dann nur, wenn die Person sie selbst anstößt."""
     ids = list((lies(WARTE, {}) or {}).keys())
-    if modus() == "beobachten":
-        return ids
-    for f in sorted((ROOT / "data" / "bewertungen").glob("*.json"), reverse=True)[:7]:
-        for st in (lies(f, {}) or {}).get("stellen", []):
-            jid = str(st.get("id", ""))
-            if (st.get("fit") or 0) >= 4 and ID_RE.match(jid) and jid not in ids and not (BEW / jid / "unterlagen.json").exists():
-                ids.append(jid)
-    return ids
+    grenze = ki()["max_entwuerfe_je_lauf"]  # 0 = alle; bei [ki] umfang = "sparsam" standardmäßig 2
+    if modus() != "beobachten":
+        kand = []
+        for f in sorted((ROOT / "data" / "bewertungen").glob("*.json"), reverse=True)[:7]:
+            for st in (lies(f, {}) or {}).get("stellen", []):
+                jid = str(st.get("id", ""))
+                if (st.get("fit") or 0) >= 4 and ID_RE.match(jid) and jid not in ids and jid not in [k for _, k in kand] \
+                        and not (BEW / jid / "unterlagen.json").exists():
+                    kand.append((-(st.get("fit") or 0), jid))
+        ids += [jid for _, jid in sorted(kand, key=lambda x: x[0])]  # beste Passung zuerst, stabil nach Datum
+    return ids[:grenze] if grenze else ids
 
 
 def jobradar_markierung(jid):

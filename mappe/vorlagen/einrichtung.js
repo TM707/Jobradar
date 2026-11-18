@@ -153,11 +153,17 @@ function s2() {
       <li><span class="punkt">${icon('schild')}</span><span><b>Belegte Erfolge</b><br><span class="leise">nur, was in deinen Unterlagen steht, möglichst mit Zahlen</span></span></li>
       <li><span class="punkt">${icon('ziel')}</span><span><b>Vorschlag für die Suche</b><br><span class="leise">passende Rollen, Stichworte, Ort, Stufe, was nicht passt</span></span></li>
       <li><span class="punkt">${icon('senden')}</span><span><b>Dein Ton</b><br><span class="leise">aus alten Anschreiben, als Regeln für künftige Entwürfe</span></span></li></ul>
-    <div class="hinweis info">${icon('muenze')}<span>Läuft über dein Claude-Konto. Ein Durchlauf ist auf ${dollar(S.ki.max_usd, 0)} API-Gegenwert begrenzt.
+    <div class="hinweis info">${icon('muenze')}<span>${zugangText(S.ki)} Ein Durchlauf ist auf ${dollar(S.ki.max_usd, 0)} begrenzt.
       Was er tatsächlich gekostet hat, steht danach oben im Zähler.${S.ki.attrappe ? ' <b>Testbetrieb:</b> Es antwortet eine Attrappe, es entstehen keine Kosten.' : ''}</span></div>
-    ${S.ki.claude ? '' : `<div class="hinweis fehler">${icon('warn')}<span>Claude Code wurde nicht gefunden (siehe docs/HANDBUCH.md, Voraussetzungen). Du kannst ohne KI weitermachen und alles selbst eintragen.</span></div>`}
+    ${S.ki.zugang === 'aus' && !S.ki.attrappe ? `<div class="hinweis">${icon('info')}<span>Die KI ist ausgeschaltet (<code>[ki] zugang = "aus"</code>). Trag deine Daten unter Stammdaten selbst ein, der Jobradar sortiert dann ohne KI vor.</span></div>`
+      : S.ki.claude ? '' : `<div class="hinweis fehler">${icon('warn')}<span>Claude Code wurde nicht gefunden (siehe docs/HANDBUCH.md, „Claude verbinden“). Du kannst ohne KI weitermachen und alles selbst eintragen.</span></div>`}
     <div class="weiter-leiste"><button class="knopf still" data-akt="geh" data-n="${v ? 3 : 4}">${v ? 'Vorschlag ansehen' : 'Ohne KI weiter'}</button>
-      <button class="knopf ${v ? '' : 'haupt'}" data-akt="auswerten" ${S.ki.claude ? '' : 'disabled'}>${icon('zauber')}${v ? 'Neu auswerten' : 'Jetzt auswerten'}</button></div></section>`;
+      <button class="knopf ${v ? '' : 'haupt'}" data-akt="auswerten" ${S.ki.claude && (S.ki.zugang !== 'aus' || S.ki.attrappe) ? '' : 'disabled'}>${icon('zauber')}${v ? 'Neu auswerten' : 'Jetzt auswerten'}</button></div></section>`;
+}
+function zugangText(k) {
+  if (k.zugang === 'api') return 'Läuft über deinen Anthropic-API-Schlüssel und kostet pro Aufruf echtes Geld.';
+  if (k.zugang === 'aus') return 'Die KI ist ausgeschaltet.';
+  return `Läuft über die Anmeldung von Claude Code, also dein Claude-Abo, mit ${k.modell === 'sonnet' ? 'Sonnet' : k.modell === 'opus' ? 'Opus' : k.modell}${k.umfang === 'sparsam' ? ' im Sparmodus' : ''}. Der Betrag ist der API-Gegenwert, also das verbrauchte Kontingent.`;
 }
 function leerKarte(sym, titel, text, knoepfe) {
   return `<section class="karte"><div class="leer">${icon(sym)}<b>${titel}</b><p>${text}</p><div class="feldzeile" style="justify-content:center;margin-top:14px;flex-wrap:wrap">${knoepfe}</div></div></section>`;
@@ -271,13 +277,15 @@ function s5() {
   return `<section class="karte"><h2 class="gross">Fertig eingerichtet</h2><p class="unter">Das steht jetzt bereit. Alles lässt sich jederzeit hier oder in den Stammdaten ändern.</p>
     <ul class="liste-was">${geschrieben.map(([sym, t, text, ok]) => `<li><span class="punkt" style="${ok ? '' : 'background:var(--chip);color:var(--leise)'}">${icon(ok ? sym : 'minus')}</span><span><b>${t}</b>${ok ? '' : ' <span class="leise">(übersprungen)</span>'}<br><span class="leise">${text}</span></span></li>`).join('')}</ul></section>
   <section class="karte"><h2 class="gross">Den ersten Lauf starten</h2>
-    <p class="unter">Claude sammelt passende Stellen, prüft sie an der Quelle, bewertet sie gegen dein Profil und schreibt für starke Treffer schon Entwürfe.
-    Dauert zehn bis dreißig Minuten und läuft über dein Claude-Konto, die Kosten erscheinen danach oben im Zähler. Wie du ihn danach täglich laufen lässt, steht in der README.</p>
+    <p class="unter">${S.ki.zugang === 'aus'
+      ? 'Ohne KI sammelt der Jobradar passende Stellen und sortiert sie nach deinen Suchbegriffen vor. Prüfen und bewerten tust du selbst. Dauert ein paar Minuten.'
+      : `Claude sammelt passende Stellen, prüft sie an der Quelle, bewertet sie gegen dein Profil und schreibt für starke Treffer schon Entwürfe.
+    Dauert zehn bis dreißig Minuten. ${zugangText(S.ki)}`} Wie du ihn danach täglich laufen lässt, steht in der README.</p>
     ${lauf.laeuft ? `<div class="fortschritt"><i></i></div><div class="zaehler">Der erste Lauf läuft seit ${datum(lauf.start)}. Du kannst die Seite schließen.</div>` : ''}
     ${lauf.fehler ? `<div class="hinweis fehler">${icon('warn')}<span>${esc(lauf.fehler)}</span></div>` : ''}
     ${lauf.ende && !lauf.fehler && !lauf.laeuft ? `<div class="hinweis ok">${icon('haken')}<span>Der erste Lauf ist durch. <a href="/">Zur Übersicht</a></span></div>` : ''}
     <div class="weiter-leiste"><a class="knopf still" href="/">Zur Übersicht</a>
-      <button class="knopf haupt" data-akt="lauf" ${lauf.laeuft || !S.ki.claude ? 'disabled' : ''}>${icon('start')}Ersten Lauf starten</button></div></section>`;
+      <button class="knopf haupt" data-akt="lauf" ${lauf.laeuft || !(S.ki.claude || S.ki.zugang === 'aus') ? 'disabled' : ''}>${icon('start')}Ersten Lauf starten</button></div></section>`;
 }
 
 // ---------------------------------------------------------------- Ereignisse

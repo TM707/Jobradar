@@ -7,6 +7,8 @@ Arbeitsordner: der Ordner, in dem diese Datei liegt. Alles auf Deutsch, knapp: S
 0. **Modus prüfen:** `PY jobradar.py modus` gibt `aktiv` oder `beobachten` aus (Schalter: `config.toml` → `[suche] modus`).
    Bei `beobachten` hat die Person einen Job und will nur von außergewöhnlichen Stellen hören. Dann gilt zusätzlich
    der Abschnitt „Beobachtungsmodus“ unten; er geht den Schritten 4, 5b und 7 vor.
+   Steht in `config.toml` unter `[ki]` `umfang = "sparsam"`, gilt zusätzlich der Abschnitt „Sparmodus“ unten:
+   Die Person hat ein kleines Claude-Abo, jeder Lauf soll mit wenig Kontingent auskommen.
 1. **Kontext lesen:** `profil.md` (Kriterien, schon beworben/abgelehnt), `data/status.json` (Markierungen der Person:
    `nein` = passt nicht → ähnliche Stellen künftig strenger bewerten; `merken`/`beworben` = so etwas mag sie),
    `data/bewerbungen.json` (falls vorhanden).
@@ -75,6 +77,17 @@ Der Lauf kommt dann meist nur einmal pro Woche; `PY jobradar.py fetch` schaut vo
 - **Schritt 5b:** Keine Entwürfe von dir aus. `PY mappe/mappe.py offen` listet dann nur noch Aufträge, die die Person
   selbst per Knopf angestoßen hat; nur diese schreibst du.
 - **Schritt 7:** Ein Satz genügt. Gibt es eine 5, die Stelle in einer Zeile.
+
+## Sparmodus
+Für kleine Abos. Gleiche Sorgfalt bei dem, was du bewertest, aber weniger davon:
+- **Schritt 3:** keine Websuche, nur die gesammelten Kandidaten.
+- **Schritt 4:** nur die 15 Kandidaten mit dem höchsten `vorscore` ansehen und höchstens 6 Anzeigen öffnen,
+  die besten zuerst. Den Rest ohne Öffnen nach Titel einordnen oder in `aussortiert`.
+- **Schritt 5:** `anzeige_text` nur für Passung ≥ 4, höchstens 3000 Zeichen.
+- **Schritt 5b:** `PY mappe/mappe.py offen` liefert schon höchstens zwei ids; mehr nicht schreiben. Impressum nur prüfen,
+  wenn `adresse` fehlt.
+- **Schritt 5c:** auslassen.
+- **Schritt 7:** drei Zeilen genügen.
 
 ## Gesicherte Ausschreibungen
 Wird in der Übersicht „Beworben“ geklickt, sichert der Server die Anzeige automatisch nach `data/ausschreibungen/<id>/`

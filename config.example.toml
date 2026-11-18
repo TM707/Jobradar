@@ -12,7 +12,17 @@ port = 8765                    # http://localhost:8765 ; alternativ Umgebungsvar
 chrome = ""                    # leer = automatisch suchen (Chrome, Chromium, Edge); sonst voller Pfad zur .exe/App
 
 [ki]
-modell = "opus"                # Modell für "Neu entwerfen lassen" über das claude-CLI (opus, sonnet, …)
+# Wie der Jobradar Claude nutzt (Details: docs/HANDBUCH.md, „Claude verbinden“):
+#   zugang = "abo"  Claude Code ist mit deinem claude.ai-Konto angemeldet (claude, dann /login). Kein API-Schlüssel nötig.
+#                   Ein gesetzter ANTHROPIC_API_KEY wird für den Jobradar ausgeblendet, damit nichts pro Aufruf kostet.
+#   zugang = "api"  ohne Abo: Anthropic-API-Schlüssel aus ANTHROPIC_API_KEY oder api_key unten. Kostet pro Aufruf.
+#   zugang = "aus"  ganz ohne KI: sammeln und nach deinen Suchbegriffen vorsortieren, bewerten und schreiben tust du selbst.
+zugang = "abo"
+# umfang = "sparsam" für kleine Abos (Pro): Sonnet statt Opus, kürzere Läufe, höchstens 2 Entwürfe pro Lauf.
+umfang = "voll"
+modell = ""                    # leer = automatisch (voll: opus, sparsam: sonnet); sonst z. B. "sonnet" oder "opus"
+# max_entwuerfe_je_lauf = 2    # wie viele Anschreiben ein Lauf höchstens schreibt (0 = alle; sparsam: 2)
+# api_key = ""                 # nur bei zugang = "api" und ohne Umgebungsvariable; config.toml ist in .gitignore
 budget_monat_usd = 0           # Monatsbudget für den Kostenzähler oben (API-Gegenwert in $); 0 = keins
 max_usd_einrichtung = 3        # Obergrenze für einmal "Unterlagen auswerten" in der Einrichtung (/start)
 # max_usd_je_aufruf = 2        # optionale Obergrenze für jeden anderen KI-Aufruf (Entwürfe, erster Lauf)

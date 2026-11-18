@@ -5,6 +5,7 @@
   jobradar.py render        -> web/index.html aus data/bewertungen/*.json
   jobradar.py oeffnen       -> Übersicht im Standardbrowser öffnen
   jobradar.py modus         -> "aktiv" oder "beobachten" (config.toml -> [suche] modus)
+  jobradar.py vorsortieren  -> data/bewertungen/YYYY-MM-DD.json aus den Kandidaten, ohne KI ([ki] zugang = "aus")
 
 Suchbegriffe, Orte und Gewichte stehen in config.toml (Vorlage: config.example.toml).
 """
@@ -214,6 +215,39 @@ def fetch(days=3):
 
 
 # --------------------------------------------------------------------------- Render
+# --------------------------------------------------------------------------- Ohne KI
+def vorsortieren(max_stellen=25):
+    """Macht aus den heutigen Kandidaten eine Tagesübersicht, ganz ohne KI: Passung geschätzt aus dem Vorscore
+    (höchstens 4, nie 5), alles als „ungeprüft“ markiert. Eine schon vorhandene Bewertung von heute bleibt unangetastet."""
+    ziel = DATA / "bewertungen" / f"{TODAY}.json"
+    if ziel.exists():
+        print(f"{ziel.name} gibt es schon, nichts geändert")
+        return
+    quelle = DATA / "kandidaten" / f"{TODAY}.json"
+    kand = json.loads(quelle.read_text(encoding="utf-8")) if quelle.exists() else []
+    stellen, aussortiert = [], []
+    for j in sorted(kand, key=lambda x: -x.get("vorscore", 0)):
+        v = j.get("vorscore", 0)
+        fit = 4 if v >= 12 else 3 if v >= 8 else 2
+        if fit < 3 or len(stellen) >= max_stellen:
+            aussortiert.append(f"{j['titel']} – {j['firma']} (Vorscore {v})")
+            continue
+        stellen.append({
+            "id": j["id"], "titel": j["titel"], "firma": j["firma"], "ort": j.get("ort", ""),
+            "arbeitsmodell": "remote" if j.get("remote") else "", "gehalt": j.get("gehalt") or "k. A.",
+            "url": j.get("url_extern") or j.get("url"), "fit": fit, "geprueft": False,
+            "warum": [f"Vorscore {v} aus deinen Suchbegriffen", f"Quelle: {', '.join(j.get('quellen') or [j.get('quelle', '')])}"],
+            "haken": ["ohne KI vorsortiert, Anzeige selbst prüfen"] + (["überwiegend Englisch"] if j.get("englisch") else []),
+            "naechster_schritt": "Anzeige öffnen und selbst einschätzen", "anzeige_text": j.get("beschreibung", "")})
+    fazit = (f"Ohne KI vorsortiert: {len(stellen)} Anzeigen nach deinen Suchbegriffen. Die Passung ist nur eine Schätzung."
+             if stellen else "Heute keine neuen Anzeigen über der Schwelle.")
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    ziel.write_text(json.dumps({"datum": TODAY, "gesichtet": len(kand), "quellen": ["Arbeitsagentur", "Indeed", "LinkedIn",
+                                "Arbeitnow"], "fazit": fazit, "ohne_ki": True, "stellen": stellen,
+                                "aussortiert": aussortiert[:40]}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{ziel.name}: {len(stellen)} Stellen vorsortiert, {len(aussortiert)} darunter")
+
+
 def esc(s):
     return html.escape(str(s or ""))
 
@@ -251,6 +285,8 @@ if __name__ == "__main__":
         print(modus())
     elif cmd == "render":
         render()
+    elif cmd == "vorsortieren":
+        vorsortieren()
     elif cmd == "oeffnen":
         webbrowser.open(f"http://localhost:{port()}/")
     else:

@@ -2,7 +2,7 @@
 
 Alles zum Einrichten, Betreiben und Anpassen. Den Überblick mit Bildern gibt es in der [README](../README.md).
 
-- [Aufbau](#aufbau) · [Voraussetzungen](#voraussetzungen) · [Einrichtung](#einrichtung) · [Der tägliche Lauf](#der-tägliche-lauf)
+- [Aufbau](#aufbau) · [Voraussetzungen](#voraussetzungen) · [Claude verbinden](#claude-verbinden) · [Einrichtung](#einrichtung) · [Der tägliche Lauf](#der-tägliche-lauf)
 - [Seltener laufen lassen](#seltener-laufen-lassen-beobachtungsmodus) · [Bewerbungsmappe](#bewerbungsmappe) · [Kosten](#kosten)
 - [Datenschutz](#datenschutz) · [Anpassen](#anpassen) · [Bilder für die README neu bauen](#bilder-für-die-readme-neu-bauen)
 
@@ -33,8 +33,41 @@ Die Oberfläche ist reines HTML, CSS und JavaScript ohne Build-Schritt und ohne 
 - **Python ≥ 3.11** (Windows: von python.org oder `winget install Python.Python.3.12`)
 - **Chrome, Chromium oder Edge** für den PDF-Druck. Unter Windows reicht das vorinstallierte Edge.
   Wird nichts gefunden: Pfad in `config.toml` → `[werkzeuge] chrome` oder Umgebungsvariable `CHROME_PATH`.
-- **Claude Code** (`claude`-CLI) bzw. die Claude-Desktop-App für die Bewertung und die Anschreiben.
-  Einmal `claude` starten und `/login` eingeben.
+- **Claude Code** (`claude`-CLI) für die Bewertung und die Anschreiben, siehe [Claude verbinden](#claude-verbinden).
+  Ohne Claude läuft der Jobradar auch, dann nur mit Vorsortierung.
+
+## Claude verbinden
+
+Der Jobradar spricht nicht selbst mit einem KI-Server. Für alles, was KI braucht, ruft er im Hintergrund
+**Claude Code** auf (`claude -p …`), also dasselbe Programm, das du im Terminal benutzt. Wie Claude Code bezahlt wird,
+entscheidest du einmal beim Anmelden und in `config.toml` unter `[ki] zugang`:
+
+| Du hast … | So geht's | `zugang` | Kosten |
+|---|---|---|---|
+| **ein Claude-Abo** (Pro oder Max) | Claude Code installieren, einmal `claude` starten, `/login` eingeben und im Browser mit deinem claude.ai-Konto bestätigen. Die Anmeldung bleibt gespeichert. | `"abo"` (Standard) | im Abo enthalten, verbraucht Kontingent |
+| **ein kleines Abo** (Pro) | wie oben, zusätzlich `umfang = "sparsam"` | `"abo"` | deutlich weniger Kontingent je Lauf |
+| **kein Abo, aber einen API-Schlüssel** | Schlüssel unter console.anthropic.com anlegen, als Umgebungsvariable `ANTHROPIC_API_KEY` setzen oder in `config.toml` als `api_key` eintragen | `"api"` | pro Aufruf auf deine Anthropic-Rechnung |
+| **weder noch** | nichts | `"aus"` | keine |
+
+**Wichtig für Entwickler:innen:** Ist auf deinem Rechner `ANTHROPIC_API_KEY` gesetzt, würde Claude Code diesen Schlüssel
+statt deines Abos nehmen und pro Aufruf abrechnen. Mit `zugang = "abo"` blendet der Jobradar die Variable (und
+`ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`) für seine eigenen Aufrufe aus. Dein Terminal
+bleibt davon unberührt. Mit `zugang = "api"` wird sie bewusst genutzt, Bedrock oder Vertex gehen dann ebenfalls.
+
+**Sparmodus** (`umfang = "sparsam"`) für kleine Abos: Sonnet statt Opus, keine zusätzliche Websuche, höchstens sechs
+geöffnete Anzeigen und zwei Anschreiben pro Lauf. Einzeln einstellbar über `modell` und `max_entwuerfe_je_lauf`.
+Zusammen mit einem Lauf an Werktagen oder dem Beobachtungsmodus reicht das für Pro gut.
+
+**Kontingent aufgebraucht?** Meldet Claude Code ein erreichtes Nutzungslimit, ein leeres API-Guthaben oder eine fehlende
+Anmeldung, bricht der Lauf mit einer klaren Meldung ab (in `data/taeglich.log` bzw. auf der Seite) und ändert nichts.
+Angestoßene Anschreiben bleiben in der Warteschlange, der nächste Lauf holt sie nach.
+
+**Ganz ohne KI** (`zugang = "aus"`): Der tägliche Lauf sammelt Stellen, sortiert sie nach deinen Suchbegriffen und
+Gewichten vor (`python jobradar.py vorsortieren`, Passung höchstens 4, alles als „ungeprüft“ markiert) und baut die
+Übersicht. Stammdaten trägst du selbst ein, Anschreiben schreibst du in der Mappe selbst, die PDFs baut der Jobradar wie gewohnt.
+
+**Wo steht, was gerade gilt?** Die Einrichtung (`/start`, Schritt 2) zeigt den Zugang an. Der tägliche Lauf schreibt ihn in
+die erste Zeile seines Protokolls.
 
 ## Einrichtung
 
@@ -93,11 +126,12 @@ Dann können sich Zeilenumbrüche leicht verschieben.
 ## Der tägliche Lauf
 
 Die eigentliche Arbeit (Websuche ergänzen, Anzeigen an der Quelle prüfen, bewerten, Anschreiben schreiben) macht Claude
-nach `TAGESLAUF.md`. Drei Wege, von bequem bis manuell:
+nach `TAGESLAUF.md` (mit `zugang = "aus"` sammelt und sortiert der Jobradar allein). Drei Wege, von bequem bis manuell:
 
 1. **Geplante Aufgabe in der Claude-Desktop-App** (Windows und macOS): neue geplante Aufgabe, täglich z. B. 8:00,
    Arbeitsordner = dieser Ordner, Auftrag: *„Lies TAGESLAUF.md vollständig und führe den täglichen Jobradar-Lauf für heute aus.“*
-2. **Windows-Aufgabenplanung** mit `taeglich.ps1` (ruft `claude -p` auf):
+2. **Windows-Aufgabenplanung** mit `taeglich.ps1`. Es ruft `taeglich.py` auf, das Zugang, Sparmodus und
+   Kostenzähler beachtet. Von Hand: `python taeglich.py`.
 
    ```powershell
    schtasks /Create /SC DAILY /ST 08:00 /TN "Jobradar taeglich" /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\Pfad\zu\jobradar\taeglich.ps1\""
@@ -148,15 +182,15 @@ die der nächste tägliche Lauf abarbeitet. Die Schreibregeln stehen in `mappe/A
 
 ## Kosten
 
-Alles läuft über dein **Claude-Abo** (Pro/Max) über Claude Code bzw. die Desktop-App, ein API-Schlüssel ist nicht nötig.
-Ein täglicher Lauf mit Websuche und ein paar Anschreiben verbraucht spürbar Kontingent. Bei Pro kann das Limit knapp werden,
-dann den Lauf seltener planen oder in `config.toml` → `[ki] modell = "sonnet"` setzen. Im Beobachtungsmodus
-mit einem Lauf pro Woche bleibt der Verbrauch klein. Die Jobquellen selbst sind kostenlos.
+Standard ist dein **Claude-Abo** (Pro/Max) über Claude Code bzw. die Desktop-App, ein API-Schlüssel ist nicht nötig.
+Andere Wege stehen unter [Claude verbinden](#claude-verbinden). Ein täglicher Lauf mit Websuche und ein paar Anschreiben
+verbraucht spürbar Kontingent. Bei Pro `umfang = "sparsam"` setzen, den Lauf seltener planen oder den Beobachtungsmodus
+nutzen. Die Jobquellen selbst sind kostenlos.
 
 **Kostenzähler:** Jeder Aufruf, den der Jobradar selbst startet (Einrichtung, „Neu entwerfen lassen“, erster Lauf,
 `taeglich.ps1` / `taeglich.sh`), landet mit Betrag und Tokens in `data/kosten.jsonl`. Der Betrag ist das, was Claude Code
 als Kosten meldet. Mit Pro oder Max zahlst du nicht pro Aufruf; dann ist es der API-Gegenwert, also ein Maß dafür, wie viel
-Kontingent verbraucht wurde. **Nicht erfasst** werden Läufe über geplante Aufgaben der Desktop-App, weil die ihre Kosten nicht
+Kontingent verbraucht wurde. Mit `zugang = "api"` sind es echte Kosten. **Nicht erfasst** werden Läufe über geplante Aufgaben der Desktop-App, weil die ihre Kosten nicht
 nach außen geben. Auf der Kommandozeile: `python kosten.py`. Einstellungen in `config.toml` unter `[ki]`:
 
 | Schlüssel | Wirkung |

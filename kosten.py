@@ -7,9 +7,11 @@
 
 Die Beträge sind das, was Claude Code selbst als `total_cost_usd` meldet. Mit einem Pro- oder Max-Abo zahlst du
 nicht pro Aufruf; dann zeigt der Betrag den API-Gegenwert, also wie viel Kontingent ein Lauf ungefähr verbraucht.
+Mit [ki] zugang = "api" sind es echte Kosten auf deiner Anthropic-Rechnung.
 """
 import datetime as dt
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -19,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from gemeinsam import DATA, config, finde_claude, utf8_ausgabe  # noqa: E402
+from gemeinsam import DATA, config, finde_claude, ki, ki_umgebung, utf8_ausgabe  # noqa: E402
 
 DATEI = DATA / "kosten.jsonl"
 ZWECKE = {"tageslauf": "Täglicher Lauf", "entwurf": "Anschreiben-Entwürfe", "einrichtung": "Einrichtung", "demo": "Beispiel"}
@@ -76,29 +78,61 @@ def uebersicht():
         k = f"{j:04d}-{mo:02d}"
         letzte.append({"monat": k, "usd": round(monate.get(k, 0), 2)})
         j, mo = (j, mo - 1) if mo > 1 else (j - 1, 12)
-    ki = config().get("ki", {})
-    return {"monat": round(monate.get(monat, 0), 2), "gesamt": round(gesamt, 2), "aufrufe": n,
-            "budget_monat": float(ki.get("budget_monat_usd", 0) or 0), "letzte": list(reversed(letzte)),
+    kc = config().get("ki", {})
+    return {"monat": round(monate.get(monat, 0), 2), "gesamt": round(gesamt, 2), "aufrufe": n, "zugang": ki()["zugang"],
+            "budget_monat": float(kc.get("budget_monat_usd", 0) or 0), "letzte": list(reversed(letzte)),
             "zwecke": [{"zweck": k, "name": ZWECKE.get(k, k), "usd": round(v, 2)} for k, v in
                        sorted(zwecke.items(), key=lambda x: -x[1])]}
 
 
+class KiNichtVerfuegbar(RuntimeError):
+    """Claude ist gerade nicht nutzbar (aus, nicht angemeldet, Kontingent leer). Aufträge sollen später nachgeholt werden."""
+
+
+HILFE = "Mehr dazu: docs/HANDBUCH.md, Abschnitt „Claude verbinden“."
+
+
+def _fehler_deuten(text, zugang, umfang="voll"):
+    t = str(text or "")
+    if re.search(r"credit balance is too low|insufficient.{0,20}credit", t, re.I):
+        return KiNichtVerfuegbar("Das Guthaben deines API-Kontos ist aufgebraucht (console.anthropic.com, Billing). " + HILFE)
+    # Ohne Anmeldung meldet Claude Code oft „Invalid API key · Please run /login“, auch im Abo-Betrieb
+    if re.search(r"not logged in|/login|invalid api key|invalid x-api-key|authentication_error|oauth", t, re.I):
+        if zugang == "api":
+            return KiNichtVerfuegbar("Der API-Schlüssel wird nicht angenommen. " + HILFE)
+        return KiNichtVerfuegbar("Claude Code ist nicht angemeldet. Einmal `claude` starten und /login eingeben "
+                                 "(claude.ai-Konto mit Pro oder Max). Ohne Abo geht es mit einem API-Schlüssel. " + HILFE)
+    if re.search(r"usage limit|limit reached|hit your (usage )?limit|reached your .{0,30}limit|rate.?limit|"
+                 r"overloaded|resets? (at|in|um)\b", t, re.I):
+        return KiNichtVerfuegbar("Dein Claude-Kontingent ist gerade aufgebraucht oder ausgelastet. Es füllt sich nach "
+                                 "einigen Stunden wieder auf; offene Aufträge holt der nächste Lauf nach. "
+                                 + ("" if umfang == "sparsam" or zugang == "api"
+                                    else "Bei einem kleinen Abo hilft [ki] umfang = \"sparsam\". ") + HILFE)
+    return None
+
+
 def ki_aufruf(prompt, zweck, *, cwd=ROOT, tools=("Read", "Write", "Edit", "Glob", "Grep"), log=None, timeout=900,
               max_usd=None, extra_args=()):
-    """claude -p mit JSON-Ausgabe aufrufen, Kosten erfassen. Gibt die Antwort (dict) zurück, wirft RuntimeError.
+    """claude -p mit JSON-Ausgabe aufrufen, Kosten erfassen. Gibt die Antwort (dict) zurück.
+    Wirft KiNichtVerfuegbar (später nachholen) oder RuntimeError (echter Fehler).
+    Zugang (Abo, API-Schlüssel, aus) und Umfang kommen aus config.toml -> [ki], siehe gemeinsam.ki().
     Testbetrieb ohne Kosten: Umgebungsvariable JOBRADAR_KI_ATTRAPPE=1 – dann ruft der Aufrufer seine Attrappe auf."""
+    k = ki()
+    if k["zugang"] == "aus":
+        raise KiNichtVerfuegbar("Die KI ist ausgeschaltet ([ki] zugang = \"aus\" in config.toml). " + HILFE)
     cb = finde_claude()
     if not cb:
-        raise RuntimeError("Claude-CLI nicht gefunden (Claude Code installieren oder CLAUDE_PATH setzen).")
-    ki = config().get("ki", {})
-    cmd = [cb, "-p", prompt, "--output-format", "json", "--model", str(ki.get("modell", "opus")),
+        raise KiNichtVerfuegbar("Claude Code wurde nicht gefunden (installieren oder CLAUDE_PATH setzen). " + HILFE)
+    try:
+        env = ki_umgebung()
+    except RuntimeError as ex:
+        raise KiNichtVerfuegbar(f"{ex} {HILFE}") from ex
+    kc = config().get("ki", {})
+    cmd = [cb, "-p", prompt, "--output-format", "json", "--model", k["modell"],
            "--permission-mode", "acceptEdits", "--add-dir", str(ROOT), "--allowedTools", *tools, *extra_args]
-    grenze = max_usd if max_usd is not None else ki.get("max_usd_je_aufruf")
+    grenze = max_usd if max_usd is not None else kc.get("max_usd_je_aufruf")
     if grenze:
         cmd += ["--max-budget-usd", str(grenze)]
-    import os
-    env = dict(os.environ)
-    env.pop("CLAUDECODE", None)
     t0 = time.time()
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, env=env)
@@ -112,9 +146,10 @@ def ki_aufruf(prompt, zweck, *, cwd=ROOT, tools=("Read", "Write", "Edit", "Glob"
         antwort.setdefault("duration_ms", int((time.time() - t0) * 1000))
         erfassen(zweck, antwort)
     text = (antwort.get("result") or r.stdout or r.stderr or "")
-    if "Not logged in" in text or "/login" in text:
-        raise RuntimeError("Claude Code ist nicht angemeldet. Einmal `claude` starten und /login eingeben.")
     if r.returncode != 0 or antwort.get("is_error"):
+        gedeutet = _fehler_deuten(f"{text}\n{r.stderr or ''}", k["zugang"], k["umfang"])
+        if gedeutet:
+            raise gedeutet
         raise RuntimeError(f"Claude hat abgebrochen (Code {r.returncode}): {str(text)[-300:]}")
     return antwort
 

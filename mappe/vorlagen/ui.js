@@ -81,7 +81,7 @@ async function kostenLaden(basis = '') {
     <div class="kosten-titel">Letzte Monate</div>
     <div class="kosten-saeulen">${k.letzte.map(x => `<div title="${x.monat}: ${dollar(x.usd)}"><i style="height:${Math.max(2, x.usd / max * 100)}%"></i><span>${new Date(x.monat + '-15').toLocaleDateString('de-DE', { month: 'short' }).replace('.', '')}</span></div>`).join('')}</div>
     ${k.zwecke.length ? `<div class="kosten-titel">Wofür im ${monatName}</div>${k.zwecke.map(z => `<div class="kosten-zweck"><span>${esc(z.name)}</span><span class="bahn"><i style="width:${Math.max(3, z.usd / zwMax * 100)}%"></i></span><b>${dollar(z.usd)}</b></div>`).join('')}` : ''}
-    <p class="kosten-hinweis">Beträge laut Claude Code. Mit Pro oder Max zahlst du über dein Abo; dann zeigt der Betrag den API-Gegenwert, also wie viel Kontingent verbraucht wurde. Läufe über geplante Aufgaben der Desktop-App fehlen hier.${k.budget_monat ? '' : ' Ein Monatsbudget setzt du in config.toml unter [ki] budget_monat_usd.'}</p>`;
+    <p class="kosten-hinweis">Beträge laut Claude Code. ${k.zugang === 'api' ? 'Du nutzt einen API-Schlüssel: Das sind echte Kosten auf deiner Anthropic-Rechnung.' : 'Mit Pro oder Max zahlst du über dein Abo; dann zeigt der Betrag den API-Gegenwert, also wie viel Kontingent verbraucht wurde.'} Läufe über geplante Aufgaben der Desktop-App fehlen hier.${k.budget_monat ? '' : ' Ein Monatsbudget setzt du in config.toml unter [ki] budget_monat_usd.'}</p>`;
 }
 
 /* Kurze Meldung unten, optional mit einer Aktion (z. B. „Rückgängig“). */
