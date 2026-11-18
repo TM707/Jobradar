@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt die Bilder für die README neu (docs/screenshots/*.png) – mit Chrome/Edge headless, ohne weitere Pakete.
+"""Erzeugt die Screenshots für README und Handbuch neu (docs/screenshots/*.png) – mit Chrome/Edge headless, ohne weitere Pakete.
 
 Vorher:  python tools/demo_daten.py   und den Server starten (start.ps1 / start.sh).
 Für die Einrichtungsbilder vorher Unterlagen hochladen und auswerten lassen (Testbetrieb: JOBRADAR_KI_ATTRAPPE=1).
@@ -39,7 +39,7 @@ def aufnehmen(chrome, name, pfad, breite, hoehe, dunkel, profil):
            f"--user-data-dir={profil}", "--hide-scrollbars", f"--window-size={breite},{hoehe}",
            "--force-device-scale-factor=2", "--virtual-time-budget=8000",
            f"--blink-settings=preferredColorScheme={0 if dunkel else 1}",
-           f"--screenshot={datei}", f"http://localhost:{port()}{pfad}"]
+           f"--screenshot={datei}", f"http://127.0.0.1:{port()}{pfad}"]  # 127.0.0.1: der Server hört nur auf IPv4
     subprocess.run(cmd, capture_output=True, timeout=120)
     print(f"{datei.relative_to(ROOT).as_posix()}: {'ok' if datei.exists() else 'FEHLT'}")
 

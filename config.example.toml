@@ -20,7 +20,7 @@ max_usd_einrichtung = 3        # Obergrenze für einmal "Unterlagen auswerten" i
 [suche]
 # modus = "aktiv":      du suchst. Der Lauf nimmt Stellen ab Passung 3 auf und schreibt Entwürfe ab Passung 4.
 # modus = "beobachten": du hast einen Job und schaust nur zu. Der Lauf nimmt nur Passung 5 auf, schreibt keine
-#                       Entwürfe, und die Übersicht bleibt ruhig. Dann reicht ein Lauf pro Woche (siehe README).
+#                       Entwürfe, und die Übersicht bleibt ruhig. Dann reicht ein Lauf pro Woche (siehe docs/HANDBUCH.md).
 # Wirkt ab dem nächsten Lauf oder Neustart des Servers.
 modus = "aktiv"
 tage = 3                       # nur Anzeigen der letzten n Tage (für "jobradar.py fetch" ohne Zahl)

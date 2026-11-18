@@ -155,7 +155,7 @@ function s2() {
       <li><span class="punkt">${icon('senden')}</span><span><b>Dein Ton</b><br><span class="leise">aus alten Anschreiben, als Regeln für künftige Entwürfe</span></span></li></ul>
     <div class="hinweis info">${icon('muenze')}<span>Läuft über dein Claude-Konto. Ein Durchlauf ist auf ${dollar(S.ki.max_usd, 0)} API-Gegenwert begrenzt.
       Was er tatsächlich gekostet hat, steht danach oben im Zähler.${S.ki.attrappe ? ' <b>Testbetrieb:</b> Es antwortet eine Attrappe, es entstehen keine Kosten.' : ''}</span></div>
-    ${S.ki.claude ? '' : `<div class="hinweis fehler">${icon('warn')}<span>Claude Code wurde nicht gefunden (siehe README, Voraussetzungen). Du kannst ohne KI weitermachen und alles selbst eintragen.</span></div>`}
+    ${S.ki.claude ? '' : `<div class="hinweis fehler">${icon('warn')}<span>Claude Code wurde nicht gefunden (siehe docs/HANDBUCH.md, Voraussetzungen). Du kannst ohne KI weitermachen und alles selbst eintragen.</span></div>`}
     <div class="weiter-leiste"><button class="knopf still" data-akt="geh" data-n="${v ? 3 : 4}">${v ? 'Vorschlag ansehen' : 'Ohne KI weiter'}</button>
       <button class="knopf ${v ? '' : 'haupt'}" data-akt="auswerten" ${S.ki.claude ? '' : 'disabled'}>${icon('zauber')}${v ? 'Neu auswerten' : 'Jetzt auswerten'}</button></div></section>`;
 }

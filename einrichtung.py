@@ -859,7 +859,7 @@ def handle(h):
             if not index():
                 raise ValueError("Bitte zuerst Unterlagen hochladen.")
             if not (finde_claude() or attrappe()):
-                raise ValueError("Claude Code ist nicht installiert. Siehe README, Abschnitt Voraussetzungen.")
+                raise ValueError("Claude Code ist nicht installiert. Siehe docs/HANDBUCH.md, Abschnitt Voraussetzungen.")
             status(laeuft=True, start=jetzt(), fehler="", fertig=False)
             hintergrund("auswerten")
             return h._json(200, {"ok": True})
@@ -872,7 +872,7 @@ def handle(h):
             if laeuft_noch(status().get("lauf") or {}):
                 return h._json(409, {"fehler": "Der Lauf läuft schon."})
             if not (finde_claude() or attrappe()):
-                raise ValueError("Claude Code ist nicht installiert. Siehe README, Abschnitt Voraussetzungen.")
+                raise ValueError("Claude Code ist nicht installiert. Siehe docs/HANDBUCH.md, Abschnitt Voraussetzungen.")
             status(lauf={"laeuft": True, "start": jetzt()})
             hintergrund("lauf")
             return h._json(200, {"ok": True})
