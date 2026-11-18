@@ -200,6 +200,11 @@ details.aufklapp[open] > summary { margin-bottom:12px; }
 .posten.einzeilig > :first-child { flex:1; min-width:0; }
 .posten .werkzeug { display:flex; gap:3px; justify-content:flex-end; margin-top:8px; }
 .posten.einzeilig .werkzeug { margin:0; }
+.posten.fakt { flex-wrap:wrap; }
+.posten.fakt > :first-child { flex:1 1 340px; }
+.posten.fakt input[type=date] { flex:none; width:auto; font:inherit; font-size:14px; color:var(--text); border:1px solid var(--linie-stark); border-radius:9px; padding:7px 9px; background:var(--flaeche); }
+.posten.fakt input[type=date].leer:not(:focus) { color:var(--leise); }
+.posten.fakt .werkzeug { margin-left:auto; }
 .posten .paar { display:grid; grid-template-columns:minmax(120px, 190px) 1fr; gap:8px; }
 .posten .kopfpaar { display:grid; grid-template-columns:minmax(110px, 170px) 1fr; gap:0 12px; }
 .foto-vorschau { width:96px; height:74px; object-fit:cover; border-radius:8px; border:1px solid var(--linie); background:var(--chip); float:right; margin:0 0 8px 14px; }

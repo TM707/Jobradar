@@ -13,7 +13,8 @@ Einrichtung und Überblick: [README im Hauptordner](../README.md).
    Braucht ein angemeldetes Claude Code (`claude`, einmal `/login`). Ohne Anmeldung landet der Auftrag in
    `warteschlange.json` und wird beim nächsten täglichen Lauf erledigt.
 5. **Stammdaten:** http://localhost:8765/mappe/stammdaten – Lebenslauf, Skills, Anhänge und die Fakten,
-   die die KI über dich schreiben darf. Gilt für alle künftigen Mappen.
+   die die KI über dich schreiben darf. Gilt für alle künftigen Mappen. Neue Erfolge trägst du unter
+   „Fakten & Erfolge“ mit „Erfolg festhalten“ ein, auf Wunsch mit Datum.
 6. **Anzeige von außerhalb:** Auf der Übersichtsseite Firma, Stelle, Link (und gern den Anzeigentext) eintragen.
 
 ## Dateien

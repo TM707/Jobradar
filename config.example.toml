@@ -15,7 +15,13 @@ chrome = ""                    # leer = automatisch suchen (Chrome, Chromium, Ed
 modell = "opus"                # Modell für "Neu entwerfen lassen" über das claude-CLI (opus, sonnet, …)
 
 [suche]
+# modus = "aktiv":      du suchst. Der Lauf nimmt Stellen ab Passung 3 auf und schreibt Entwürfe ab Passung 4.
+# modus = "beobachten": du hast einen Job und schaust nur zu. Der Lauf nimmt nur Passung 5 auf, schreibt keine
+#                       Entwürfe, und die Übersicht bleibt ruhig. Dann reicht ein Lauf pro Woche (siehe README).
+# Wirkt ab dem nächsten Lauf oder Neustart des Servers.
+modus = "aktiv"
 tage = 3                       # nur Anzeigen der letzten n Tage (für "jobradar.py fetch" ohne Zahl)
+tage_beobachten = 8            # dasselbe im Beobachtungsmodus: eine Woche plus ein Tag Überlappung
 mindest_vorscore = 4           # was darunter liegt, landet nicht in den Kandidaten
 englisch_abzug = 0             # Punktabzug für überwiegend englische Anzeigen (z. B. 4, wenn Englisch stört)
 

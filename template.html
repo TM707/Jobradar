@@ -9,7 +9,7 @@
 .raster{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
 .seitenleiste{position:sticky;top:118px;max-height:calc(100vh - 134px);overflow-y:auto;scrollbar-width:thin}
 .seitenleiste .karte{padding:14px 16px}
-@media (max-width:980px){.raster{grid-template-columns:minmax(0,1fr)}.seitenleiste{display:contents}.schritte{order:-1}.stand{order:3}}
+@media (max-width:980px){.raster{grid-template-columns:minmax(0,1fr)}.seitenleiste{display:contents}.schritte{order:-1}.stand{order:3}.erfolg{order:4}}
 
 /* Tagesleiste: ein Knopf je Bewertungstag, ein Punkt je Treffer */
 .tage{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;padding:2px}
@@ -87,6 +87,12 @@
 .stufe.s1 .bahn i{opacity:.35}.stufe.s2 .bahn i{opacity:.55}.stufe.s3 .bahn i{opacity:.8}
 .stufe b{text-align:right;font-variant-numeric:tabular-nums}
 
+/* Erfolge festhalten: sanfter Hinweis, wenn lange nichts dazukam */
+.erfolg .zeile{display:flex;gap:11px;align-items:flex-start}
+.erfolg b{display:block;font-size:14.5px;font-weight:600;line-height:1.35}
+.erfolg .t{display:block;font-size:13px;color:var(--leise);line-height:1.4;margin-top:1px}
+.erfolg .aktionen{margin-top:10px;padding-left:41px}
+
 /* Bewerbungen */
 .bew{display:grid;grid-template-columns:86px minmax(0,1fr) 230px;gap:6px 18px;align-items:center;background:var(--flaeche);border:1px solid var(--linie);border-radius:14px;padding:14px 18px;margin-bottom:10px}
 .bew .wann b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.bew .wann span{font-size:12.5px;color:var(--leise)}
@@ -130,6 +136,10 @@ let online = false;
 let tab = "heute";
 let day = null;
 let alleSchritte = false;
+// Beobachtungsmodus (config.toml -> [suche] modus): ruhige Übersicht ohne Dringlichkeit. Zum Ansehen: ?modus=beobachten
+const BEOBACHTEN = (new URLSearchParams(location.search).get("modus") || DATA.modus) === "beobachten";
+let fakten = DATA.fakten || null;  // {anzahl, zuletzt, genau}: wann zuletzt ein Fakt in die Stammdaten kam
+const SPAETER_KEY = "jobradar-erfolg-spaeter";
 
 // Markierungen gehen nie still verloren: jede Änderung landet zuerst in einer lokalen Warteschlange
 // und wird an den Server geschickt, bis er sie bestätigt (auch beim nächsten Öffnen über localhost).
@@ -163,6 +173,7 @@ async function loadStatus(){
   if(isServed){
     try{ const m = await fetch("/api/mappe/liste"); if(m.ok){ mappen = await m.json(); } }catch(e){}
     try{ const a = await fetch("/api/ausschreibungen"); if(a.ok){ archiv = await a.json(); } }catch(e){}
+    try{ const f = await fetch("/api/mappe/fakten"); if(f.ok){ fakten = await f.json(); } }catch(e){}
     await flushPending();
     try{ const r = await fetch("/api/status"); if(r.ok){ status = await r.json(); online = true; } }catch(e){}
   }
@@ -213,8 +224,8 @@ function leseDatum(text){
 function fristChip(j){
   if(!j.frist) return "";
   const d = leseDatum(j.frist), n = d ? tageBis(d) : null;
-  if(n===null || n>14) return `<span class="chip">${icon("uhr")}Frist ${e(j.frist)}</span>`;
-  if(n<0) return `<span class="chip">${icon("uhr")}Frist ${e(j.frist)} abgelaufen</span>`;
+  if(n!==null && n<0) return `<span class="chip">${icon("uhr")}Frist ${e(j.frist)} abgelaufen</span>`;
+  if(BEOBACHTEN || n===null || n>14) return `<span class="chip">${icon("uhr")}Frist ${e(j.frist)}</span>`;
   return `<span class="chip ${n<=3?"fehler":"warn"}">${icon("uhr")}Frist ${e(j.frist)} · ${n<2?wann(n):"noch "+n+" Tage"}</span>`;
 }
 function phase(stand){
@@ -236,6 +247,7 @@ const merkListe = () => allJobs().filter(j=>status[j.id]?.s==="merken").sort((a,
 const mappeLink = id => `${BASIS}/mappe/${encodeURIComponent(id)}`;
 
 // ---------------------------------------------------------------- Nächste Schritte: was heute wirklich zählt
+// Im Beobachtungsmodus nur Außergewöhnliches: ein Gespräch, ein seltener Treffer (Passung 5), eine Frist auf der Merkliste.
 function schritte(){
   const out = [];
   const add = (prio, ton, sym, titel, text, href) => out.push({prio, ton, sym, titel, text, href});
@@ -245,13 +257,19 @@ function schritte(){
       const d = leseDatum(r.stand), n = d ? tageBis(d) : null;
       if(n!==null && n>=0 && n<=7) add(0, "akzent", "gespraech", `Gespräch bei ${r.firma} ${wann(n)}`, "Anzeige und Anschreiben noch einmal lesen, zwei eigene Fragen notieren.", mappen[r.id] ? mappeLink(r.id) : "#bew");
     }
-    if(ph.k==="beworben" && r.datum){
+    if(ph.k==="beworben" && r.datum && !BEOBACHTEN){
       const n = -tageBis(tagDatum(r.datum));
       if(n>=14 && n<=60) add(3, "info", "glocke", `Seit ${n} Tagen keine Antwort von ${r.firma}`, "Kurz und freundlich nachfragen lohnt sich fast immer.", "#bew");
     }
   }
   for(const j of allJobs()){
     const s = status[j.id]?.s, d = j.frist && leseDatum(j.frist), n = d ? tageBis(d) : null;
+    if(BEOBACHTEN){
+      const nah = n!==null && n>=0 && n<=7;
+      if(j.fit>=5 && !s && -tageBis(tagDatum(j.tag))<=21) add(1, "akzent", "funke", `Seltener Treffer: ${j.firma}`, j.titel + (nah ? ` · Frist ${wann(n)}` : ""), `#heute/${j.tag}`);
+      else if(nah && s==="merken") add(2, "", "uhr", `Frist ${wann(n)}: ${j.firma}`, j.titel, online ? mappeLink(j.id) : j.url);
+      continue;
+    }
     if(n!==null && n>=0 && n<=7 && s!=="nein" && s!=="beworben" && (j.fit>=4 || s==="merken"))
       add(1, n<=3?"fehler":"warn", "uhr", `Frist ${wann(n)}: ${j.firma}`, j.titel, online ? mappeLink(j.id) : j.url);
     if(s==="merken" && !mappen[j.id]){
@@ -260,7 +278,7 @@ function schritte(){
     }
   }
   for(const [id, m] of Object.entries(mappen)){
-    if(status[id]?.s==="nein") continue;
+    if(status[id]?.s==="nein" || (BEOBACHTEN && m.stand!=="fehler")) continue;
     if(m.stand==="geprüft") add(2, "akzent", "senden", `Mappe für ${m.firma||id} ist bereit`, "Geprüft und fertig zum Abschicken. Danach „Beworben“ markieren.", mappeLink(id));
     else if(m.stand==="entwurf") add(2, "warn", "mappe", `Entwurf für ${m.firma||id} wartet auf dich`, "Durchlesen, in deinen Ton bringen, PDFs bauen.", mappeLink(id));
     else if(m.stand==="fehler") add(2, "fehler", "warn", `Entwurf für ${m.firma||id} ist fehlgeschlagen`, "In der Mappe steht, woran es lag.", mappeLink(id));
@@ -270,7 +288,8 @@ function schritte(){
 function seitenleiste(){
   const s = schritte(), zeig = alleSchritte ? s : s.slice(0, matchMedia("(max-width:980px)").matches ? 3 : 5);
   let h = `<section class="karte schritte" aria-labelledby="h_schritte"><h2 id="h_schritte">Deine nächsten Schritte</h2>`;
-  if(!s.length) h += `<div class="ruhe"><span class="punkt akzent">${icon("haken")}</span><span>Nichts drängt. Schau dir in Ruhe die neuen Treffer an.</span></div>`;
+  if(!s.length) h += BEOBACHTEN ? `<div class="ruhe"><span class="punkt">${icon("auge")}</span><span>Du beobachtest nur. Ich melde mich, wenn etwas Außergewöhnliches auftaucht.</span></div>`
+    : `<div class="ruhe"><span class="punkt akzent">${icon("haken")}</span><span>Nichts drängt. Schau dir in Ruhe die neuen Treffer an.</span></div>`;
   else h += `<ol>${zeig.map(x=>`<li><a href="${e(x.href)}"><span class="punkt ${x.ton}">${icon(x.sym)}</span><span><b>${e(x.titel)}</b><span class="t">${e(x.text)}</span></span></a></li>`).join("")}</ol>`
     + (s.length>zeig.length ? `<button class="mehr" data-akt="mehr">${s.length-zeig.length} weitere zeigen</button>` : "");
   h += `</section>`;
@@ -281,7 +300,18 @@ function seitenleiste(){
   h += `<section class="karte stand" aria-labelledby="h_stand"><h2 id="h_stand">Dein Stand</h2>
     <div class="gross">${ges.toLocaleString("de-DE")}</div><div class="klein leise">Anzeigen für dich gesichtet${erster?` seit ${fmtKurz(erster)}`:""}</div>
     <div class="stufen">${stufen.map(([n,z,href],i)=>`<a class="stufe s${i+1}" href="${href}"><span>${n}</span><span class="bahn"><i style="width:${z?Math.max(4,Math.round(z/max*100)):0}%"></i></span><b>${z}</b></a>`).join("")}</div></section>`;
-  return h;
+  return h + erfolgHinweis();
+}
+// Sanfter Hinweis, wenn seit mehr als drei Monaten kein Fakt in die Stammdaten kam. „Gerade nichts“ gibt vier Wochen Ruhe.
+function erfolgHinweis(){
+  if(!fakten?.zuletzt) return "";
+  const z = tagDatum(fakten.zuletzt.slice(0,10)), grenze = new Date(HEUTE); grenze.setMonth(grenze.getMonth()-3);
+  let ruhe = null; try{ ruhe = localStorage.getItem(SPAETER_KEY); }catch(e){}
+  if(isNaN(z) || z > grenze || (ruhe && tagDatum(ruhe) > HEUTE)) return "";
+  const seit = !fakten.anzahl ? "Noch steht dort nichts." : fakten.genau ? `Dein letzter Eintrag ist von ${z.toLocaleDateString("de-DE",{month:"long", year:"numeric"})}.` : "";
+  return `<section class="karte erfolg" aria-labelledby="h_erfolg"><h2 id="h_erfolg">Deine Erfolge</h2>
+    <div class="zeile"><span class="punkt info">${icon("funke")}</span><div><b>Was ist dir zuletzt gelungen?</b><span class="t">Halt es fest, solange du Zahlen und Ergebnis noch weißt. ${seit}</span></div></div>
+    <div class="aktionen"><a class="knopf" href="${BASIS}/mappe/stammdaten#fakten">${icon("plus")}Festhalten</a><button class="knopf still" data-akt="erfolg-spaeter">Gerade nichts</button></div></section>`;
 }
 
 // ---------------------------------------------------------------- Stellenkarte
@@ -337,7 +367,8 @@ function viewHeute(){
   h += `<section class="karte tag"><h2>${fmtDay(day)}</h2>${d.fazit?`<p class="fazit">${e(d.fazit)}</p>`:""}
     <div class="zahlen"><div><b>${d.gesichtet ?? "?"}</b>gesichtet</div><div class="gut"><b>${strong.length}</b>stark</div><div class="mittel"><b>${maybe.length}</b>vielleicht</div><div><b>${aus.length}</b>aussortiert</div></div>
     ${d.quellen?.length?`<div class="quellen">Quellen: ${e(d.quellen.join(" · "))}</div>`:""}</section>`;
-  if(!jobs.length) h += leer("haken", "Kein Treffer an diesem Tag", "Auch das ist ein Ergebnis: Du musst nichts tun. Der nächste Lauf sucht weiter.");
+  if(!jobs.length) h += BEOBACHTEN ? leer("auge", "Nichts Außergewöhnliches", "So soll es im Beobachtungsmodus meistens sein. Der nächste Lauf schaut wieder für dich nach.")
+    : leer("haken", "Kein Treffer an diesem Tag", "Auch das ist ein Ergebnis: Du musst nichts tun. Der nächste Lauf sucht weiter.");
   if(strong.length) h += `<h2 class="ueber">Kommt wirklich in Frage</h2>` + strong.map(j=>card(j)).join("");
   if(maybe.length) h += `<h2 class="ueber">Vielleicht, mit Haken</h2>` + maybe.map(j=>card(j)).join("");
   if(aus.length) h += `<details class="aus"><summary>Aussortiert (${aus.length})</summary><div class="karte"><ul>${aus.map(x=>{ const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(x); return `<li><span>${e(m?m[1]:x)}</span>${m?`<span class="chip">${e(m[2])}</span>`:""}</li>`; }).join("")}</ul></div></details>`;
@@ -397,8 +428,10 @@ function render(){
   const fokus = document.activeElement?.dataset?.f;
   const hatDaten = days().length > 0;
   const zahlen = {offen:offenListe().length, merk:merkListe().length, bew:bewRows().length};
-  document.getElementById("kopf_rechts").innerHTML = (haengt?`<span class="chip warn">${icon("warn")}${unsaved} ungespeichert</span>`:"") + `<span class="klein leise">Stand ${e(DATA.erzeugt)}</span>`;
-  document.getElementById("kopf_unten").innerHTML = hatDaten ? `<div class="unternav" role="tablist" aria-label="Ansichten">${Object.entries(TABS).map(([k,[l]])=>`<button role="tab" aria-selected="${tab===k}" data-akt="tab" data-tab="${k}" data-f="tab:${k}">${l}${k in zahlen?`<span class="zahl${k==="offen"&&zahlen[k]?" an":""}">${zahlen[k]}</span>`:""}</button>`).join("")}</div>` : "";
+  document.getElementById("kopf_rechts").innerHTML = (haengt?`<span class="chip warn">${icon("warn")}${unsaved} ungespeichert</span>`:"")
+    + (BEOBACHTEN?`<span class="chip" title="Du hast einen Job und schaust nur zu: Es kommen nur Stellen mit Passung 5 durch, Entwürfe schreibst du nur auf Knopfdruck. Umstellen in config.toml unter [suche] modus.">${icon("auge")}Beobachtungsmodus</span>`:"")
+    + `<span class="klein leise">Stand ${e(DATA.erzeugt)}</span>`;
+  document.getElementById("kopf_unten").innerHTML = hatDaten ? `<div class="unternav" role="tablist" aria-label="Ansichten">${Object.entries(TABS).map(([k,[l]])=>`<button role="tab" aria-selected="${tab===k}" data-akt="tab" data-tab="${k}" data-f="tab:${k}">${l}${k in zahlen?`<span class="zahl${k==="offen"&&zahlen[k]&&!BEOBACHTEN?" an":""}">${zahlen[k]}</span>`:""}</button>`).join("")}</div>` : "";
   let warn = "";
   if(!isServed) warn = `<div class="alarm">${icon("warn")}<span>Diese Fassung ist als Datei geöffnet. Markierungen werden <b>nicht gespeichert</b>. <a href="${BASIS}/">Jobradar über localhost:${DATA.port||8765} öffnen</a> (Server mit start.ps1 oder start.sh starten).</span></div>`;
   else if(haengt) warn = `<div class="alarm">${icon("warn")}<span>${unsaved} Markierung${unsaved>1?"en":""} noch nicht gespeichert, der Server antwortet nicht. Ich versuche es alle 15 Sekunden erneut. Seite bitte offen lassen.</span></div>`;
@@ -412,6 +445,7 @@ document.addEventListener("click", ev => {
   else if(a==="tag") geh("heute", b.dataset.tag);
   else if(a==="tab") geh(b.dataset.tab, b.dataset.tab==="heute" ? day : null);
   else if(a==="mehr"){ alleSchritte = true; render(); }
+  else if(a==="erfolg-spaeter"){ try{ localStorage.setItem(SPAETER_KEY, new Date(Date.now()+28*864e5).toISOString().slice(0,10)); }catch(e){} render(); toast("In Ordnung. Ich frage in vier Wochen wieder."); }
 });
 document.addEventListener("change", ev => { if(ev.target.dataset.akt==="tagwahl" && ev.target.value) geh("heute", ev.target.value); });
 document.addEventListener("keydown", ev => {  // Pfeiltasten blättern durch die Tage
