@@ -20,6 +20,7 @@ ZIEL = ROOT / "docs" / "screenshots"
 BILDER = [
     ("tagesuebersicht", "/", 1280, 1130, False),
     ("tagesuebersicht-dunkel", "/", 1280, 800, True),
+    ("beobachten", "/?modus=beobachten", 1280, 850, False),  # Vorschau des Beobachtungsmodus, ohne config.toml zu ändern
     ("bewerbungen", "/#bew", 1280, 668, False),
     ("mappen", "/mappe", 1280, 520, False),
     ("mappe-editor", "/mappe/kranich-pay-senior-backend", 1440, 940, False),

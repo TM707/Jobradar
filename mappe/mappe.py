@@ -7,6 +7,7 @@ Befehle:
   mappe.py pdf <id>               PDFs aus unterlagen.json neu bauen
   mappe.py liste                  Übersicht
   mappe.py offen                  ids, für die eine Claude-Sitzung einen Entwurf schreiben soll
+                                  (im Beobachtungsmodus nur, was per Knopf angestoßen wurde)
   mappe.py demo                   Beispiel-Mappe aus mappe/beispiel/ anlegen und PDFs bauen (zum Ausprobieren)
 
 Web (über server.py): /mappe, /mappe/<id>, /mappe/stammdaten, /api/mappe/…
@@ -27,7 +28,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from gemeinsam import config, einrichten, finde_chrome, finde_claude, hintergrund_kwargs, utf8_ausgabe, venv_python  # noqa: E402
+from gemeinsam import (config, einrichten, fakt_text, fakten_stand, finde_chrome, finde_claude,  # noqa: E402
+                       hintergrund_kwargs, modus, utf8_ausgabe, venv_python)
 from kosten import ki_aufruf  # noqa: E402
 
 BEW = HERE / "bewerbungen"
@@ -61,6 +63,21 @@ def schreib(p, obj):
 
 def stamm():
     return lies(STAMM) or lies(STAMM_BEISPIEL, {})
+
+
+def fakten_ordnen(neu, alt):
+    """Bringt `fakten` vor dem Speichern in Form: Text, oder {"text", "datum"} wenn ein Datum dabei ist.
+    Reine Texte bleiben gültig. Kommt ein Fakt dazu, merkt sich _fakten_stand den Tag (für den Hinweis im Jobradar)."""
+    sauber = []
+    for f in neu.get("fakten") or []:
+        text = fakt_text(f)
+        if not text:
+            continue
+        rest = {k: v for k, v in f.items() if k != "text" and v not in ("", None)} if isinstance(f, dict) else {}
+        sauber.append({"text": text, **rest} if rest else text)
+    neu["fakten"] = sauber
+    if len(sauber) > sum(1 for f in (alt or {}).get("fakten") or [] if fakt_text(f)):
+        neu["_fakten_stand"] = dt.date.today().isoformat()
 
 
 def foto_datei(sd=None):
@@ -360,8 +377,11 @@ def aus_warteschlange(jid):
 
 
 def offen():
-    """ids, für die eine Claude-Sitzung einen Entwurf schreiben soll: Warteschlange + Jobradar-Stellen mit fit >= 4 ohne Mappe."""
+    """ids, für die eine Claude-Sitzung einen Entwurf schreiben soll: Warteschlange + Jobradar-Stellen mit fit >= 4 ohne Mappe.
+    Im Beobachtungsmodus nur die Warteschlange: Entwürfe entstehen dann nur, wenn die Person sie selbst anstößt."""
     ids = list((lies(WARTE, {}) or {}).keys())
+    if modus() == "beobachten":
+        return ids
     for f in sorted((ROOT / "data" / "bewertungen").glob("*.json"), reverse=True)[:7]:
         for st in (lies(f, {}) or {}).get("stellen", []):
             jid = str(st.get("id", ""))
@@ -444,11 +464,14 @@ def handle(h):
                 d = body_json(h)
                 if not isinstance(d, dict) or "person" not in d or "berufserfahrung" not in d:
                     return h._json(400, {"fehler": "Stammdaten unvollständig"})
+                fakten_ordnen(d, lies(STAMM))
                 if STAMM.exists():
                     shutil.copy(STAMM, HERE / "stammdaten.vorher.json")
                 schreib(STAMM, d)
                 return h._json(200, {"ok": True})
             return h._json(200, stamm())
+        if path == "/api/mappe/fakten":
+            return h._json(200, fakten_stand())
         if path == "/api/mappe/neu" and meth == "POST":
             d = body_json(h)
             firma, titel = str(d.get("firma", "")).strip()[:120], str(d.get("titel", "")).strip()[:160]

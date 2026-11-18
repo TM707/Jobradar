@@ -4,6 +4,9 @@ Arbeitsordner: der Ordner, in dem diese Datei liegt. Alles auf Deutsch, knapp: S
 
 **Python des Projekts** (unten `PY`): Windows `.venv\Scripts\python.exe`, macOS/Linux `.venv/bin/python`.
 
+0. **Modus prüfen:** `PY jobradar.py modus` gibt `aktiv` oder `beobachten` aus (Schalter: `config.toml` → `[suche] modus`).
+   Bei `beobachten` hat die Person einen Job und will nur von außergewöhnlichen Stellen hören. Dann gilt zusätzlich
+   der Abschnitt „Beobachtungsmodus“ unten; er geht den Schritten 4, 5b und 7 vor.
 1. **Kontext lesen:** `profil.md` (Kriterien, schon beworben/abgelehnt), `data/status.json` (Markierungen der Person:
    `nein` = passt nicht → ähnliche Stellen künftig strenger bewerten; `merken`/`beworben` = so etwas mag sie),
    `data/bewerbungen.json` (falls vorhanden).
@@ -50,6 +53,18 @@ Arbeitsordner: der Ordner, in dem diese Datei liegt. Alles auf Deutsch, knapp: S
 6. **Anzeigen:** `PY jobradar.py render`, danach `PY jobradar.py oeffnen` (öffnet http://localhost:<port>/;
    antwortet der Server nicht, `web/index.html` direkt öffnen und auf `start.ps1` / `start.sh` hinweisen).
 7. **Kurzbericht** als Abschluss: Anzahl starke Treffer + die Top 3 in je einer Zeile.
+
+## Beobachtungsmodus
+Der Lauf kommt dann meist nur einmal pro Woche; `PY jobradar.py fetch` schaut von selbst entsprechend weiter zurück.
+- **Schritt 3:** höchstens 2 Websuchen.
+- **Schritt 4:** In `stellen` kommt nur, was **Passung 5** hat: jedes Muss-Kriterium erfüllt, an der Quelle geprüft und
+  klar besser als das, was die Person laut `profil.md` heute hat. Im Zweifel ist es keine 5. Anzeigen nur öffnen,
+  wenn eine 5 nach Titel und Vorscore möglich ist. Alles andere, auch eine 4, kommt nur in `aussortiert`
+  (Grund z. B. „Passung 4, nur beobachten“). Ein Lauf ohne Treffer ist der Normalfall: `stellen` leer,
+  Fazit ein ruhiger Satz ohne Aufforderung.
+- **Schritt 5b:** Keine Entwürfe von dir aus. `PY mappe/mappe.py offen` listet dann nur noch Aufträge, die die Person
+  selbst per Knopf angestoßen hat; nur diese schreibst du.
+- **Schritt 7:** Ein Satz genügt. Gibt es eine 5, die Stelle in einer Zeile.
 
 ## Gesicherte Ausschreibungen
 Wird in der Übersicht „Beworben“ geklickt, sichert der Server die Anzeige automatisch nach `data/ausschreibungen/<id>/`

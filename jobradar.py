@@ -4,6 +4,7 @@
   jobradar.py fetch [tage]  -> data/kandidaten/YYYY-MM-DD.json (nur neue, vorsortiert)
   jobradar.py render        -> web/index.html aus data/bewertungen/*.json
   jobradar.py oeffnen       -> Übersicht im Standardbrowser öffnen
+  jobradar.py modus         -> "aktiv" oder "beobachten" (config.toml -> [suche] modus)
 
 Suchbegriffe, Orte und Gewichte stehen in config.toml (Vorlage: config.example.toml).
 """
@@ -18,7 +19,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-from gemeinsam import DATA, ROOT, config, einrichten, port, utf8_ausgabe
+from gemeinsam import DATA, ROOT, config, einrichten, fakten_stand, modus, port, utf8_ausgabe
 
 WEB = ROOT / "web"
 TODAY = dt.date.today().isoformat()
@@ -227,14 +228,15 @@ def render():
             print(f"Kaputt: {f}: {e}", file=sys.stderr)
     bf = DATA / "bewerbungen.json"
     bew = json.loads(bf.read_text(encoding="utf-8")) if bf.exists() else []
+    # modus: "beobachten" macht die Übersicht ruhiger. fakten: nur Anzahl und Datum, nie die Texte selbst.
     payload = json.dumps({"tage": days, "bewerbungen": bew, "erzeugt": dt.datetime.now().strftime("%d.%m.%Y %H:%M"),
-                          "port": port()}, ensure_ascii=False)
+                          "port": port(), "modus": modus(), "fakten": fakten_stand()}, ensure_ascii=False)
     tpl = (ROOT / "template.html").read_text(encoding="utf-8")
     # Gemeinsames Aussehen und Symbole (auch von der Mappe genutzt) einbetten: index.html funktioniert so auch als Datei.
     for marke, datei in (("/*__UI_CSS__*/", "ui.css"), ("/*__UI_JS__*/", "ui.js")):
         tpl = tpl.replace(marke, (ROOT / "mappe" / "vorlagen" / datei).read_text(encoding="utf-8"))
     (WEB / "index.html").write_text(tpl.replace("/*__DATA__*/null", payload.replace("</", "<\\/")), encoding="utf-8")
-    print(f"web/index.html mit {len(days)} Tagen geschrieben")
+    print(f"web/index.html mit {len(days)} Tagen geschrieben" + (" (Beobachtungsmodus)" if modus() == "beobachten" else ""))
 
 
 if __name__ == "__main__":
@@ -242,7 +244,11 @@ if __name__ == "__main__":
     einrichten()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "fetch"
     if cmd == "fetch":
-        fetch(int(sys.argv[2]) if len(sys.argv) > 2 else int(SUCHE.get("tage", 3)))
+        # Im Beobachtungsmodus läuft die Suche seltener (wöchentlich), also weiter zurückschauen.
+        standard = SUCHE.get("tage_beobachten", 8) if modus() == "beobachten" else SUCHE.get("tage", 3)
+        fetch(int(sys.argv[2]) if len(sys.argv) > 2 else int(standard))
+    elif cmd == "modus":
+        print(modus())
     elif cmd == "render":
         render()
     elif cmd == "oeffnen":

@@ -79,7 +79,10 @@
  ],
  "fakten": [
   "Seit 2021 Senior Backend Developer bei der Beispiel Logistik AG: Zahlungs- und Sendungs-APIs (Python, FastAPI, PostgreSQL) für 40 Partnerfirmen.",
-  "Umzug der Plattform von virtuellen Maschinen auf Kubernetes (GKE) geplant und in neun Monaten umgesetzt, ohne Ausfall im Live-Betrieb.",
+  {
+   "text": "Umzug der Plattform von virtuellen Maschinen auf Kubernetes (GKE) geplant und in neun Monaten umgesetzt, ohne Ausfall im Live-Betrieb.",
+   "datum": "2025-06-30"
+  },
   "Fachliche Leitung eines Teams aus vier Entwickler:innen seit 2022 (keine disziplinarische Führung).",
   "Bei Muster Media automatisierte Tests und Continuous Delivery eingeführt; Releases von monatlich auf mehrmals pro Woche.",
   "Kein Studium außer B.Sc. Informatik. Keine Erfahrung mit SAP, Java oder Embedded-Systemen.",

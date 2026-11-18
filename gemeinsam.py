@@ -2,8 +2,11 @@
 
 Läuft unter Windows, macOS und Linux (Python ≥ 3.11).
 """
+import datetime as dt
 import glob
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,6 +67,39 @@ def config():
 
 def port():
     return int(os.environ.get("JOBRADAR_PORT") or config().get("server", {}).get("port", 8765))
+
+
+def modus():
+    """Suchmodus aus config.toml -> [suche] modus: "aktiv" (Standard) oder "beobachten".
+    Beobachten heißt: Man hat einen Job und will nur von außergewöhnlichen Stellen hören."""
+    m = str(config().get("suche", {}).get("modus", "aktiv")).strip().lower()
+    return "beobachten" if m.startswith("beobacht") else "aktiv"
+
+
+def fakt_text(f):
+    """Ein Eintrag in stammdaten.json -> fakten ist ein Text oder {"text": …, "datum": "JJJJ-MM-TT"}."""
+    return str(f.get("text") or "").strip() if isinstance(f, dict) else str(f or "").strip()
+
+
+def fakten_stand():
+    """Wie viele Fakten in den Stammdaten stehen und wann zuletzt einer dazukam (für den Hinweis „Halt es fest“).
+    zuletzt = jüngstes Datum eines Fakts oder der Tag, an dem zuletzt einer eingetragen wurde (_fakten_stand).
+    Gibt es beides nicht, zählt der Tag der letzten Änderung der Datei; dann ist genau = False."""
+    p = MAPPE / "stammdaten.json"
+    try:
+        sd = json.loads(p.read_text(encoding="utf-8"))
+        fakten = sd.get("fakten") or []
+    except (OSError, ValueError, AttributeError):
+        return {"anzahl": 0, "zuletzt": None, "genau": False}
+    roh = [sd.get("_fakten_stand")] + [f.get("datum") for f in fakten if isinstance(f, dict)]
+    heute = dt.date.today().isoformat()
+    tage = []
+    for d in roh:  # "2026", "2026-03" und "2026-03-14" gelten alle
+        d = str(d or "").strip()[:10]
+        if re.fullmatch(r"\d{4}(-\d{2}){0,2}", d):
+            tage.append(min((d + "-01-01")[:10] if len(d) == 4 else (d + "-01")[:10], heute))
+    zuletzt = max(tage) if tage else dt.date.fromtimestamp(p.stat().st_mtime).isoformat()
+    return {"anzahl": sum(1 for f in fakten if fakt_text(f)), "zuletzt": zuletzt, "genau": bool(tage)}
 
 
 def venv_python():

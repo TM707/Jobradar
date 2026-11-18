@@ -82,6 +82,26 @@ Dein Lebenslauf an einer Stelle, mit Sprungmarken für jeden Abschnitt. Unter **
 behauptet werden darf, und nichts anderes landet in einem Anschreiben. Trag neue Erfolge ein, sobald sie passieren.
 So ist alles da, wenn du dich in ein paar Jahren wieder umsiehst.
 
+- **„Erfolg festhalten“** legt einen neuen Eintrag ganz oben an, das Datum von heute ist schon eingetragen.
+  Das Datum ist freiwillig, ältere Einträge ohne Datum bleiben, wie sie sind.
+- **Der Jobradar erinnert dich sanft:** Ist seit mehr als drei Monaten nichts dazugekommen, fragt die Seitenleiste
+  „Was ist dir zuletzt gelungen?“. Mit „Gerade nichts“ ist vier Wochen Ruhe.
+
+### Wenn du einen Job hast: Beobachtungsmodus
+
+![Übersicht im Beobachtungsmodus](docs/screenshots/beobachten.png)
+
+Der Jobradar bleibt nützlich, wenn du nicht suchst. Mit `modus = "beobachten"` in `config.toml` (Abschnitt `[suche]`)
+
+- nimmt der Lauf nur noch Stellen mit **Passung 5** auf, also das, wofür sich ein Wechsel wirklich lohnen könnte,
+- schreibt er **keine Entwürfe** von sich aus (der Knopf „Bewerbung erstellen“ geht weiter),
+- wird die Übersicht ruhig: kein hervorgehobener „Offen“-Zähler, keine Frist-Warnfarben, und unter
+  „Deine nächsten Schritte“ steht nur Außergewöhnliches (ein seltener Treffer, ein Gespräch).
+
+Dann reicht ein Lauf pro Woche, siehe [Seltener laufen lassen](#seltener-laufen-lassen-beobachtungsmodus).
+Nur ansehen, ohne etwas umzustellen: `http://localhost:8765/?modus=beobachten`.
+Zurück in die aktive Suche: `modus = "aktiv"`. Deine Fakten, Mappen und Markierungen sind dann alle noch da.
+
 ### Kostenzähler
 
 ![Kostenzähler in der Kopfzeile](docs/screenshots/kosten.png)
@@ -148,9 +168,9 @@ Die Einrichtung schreibt diese Dateien. Von Hand ändern geht genauso:
 
 | Datei | Inhalt |
 |---|---|
-| `config.toml` | Port, Suchbegriffe je Quelle, Ort und Umkreis, Wunschorte, Ausschlüsse, Gewichte der Vorsortierung |
+| `config.toml` | Port, Modus (aktiv suchen oder nur beobachten), Suchbegriffe je Quelle, Ort und Umkreis, Wunschorte, Ausschlüsse, Gewichte der Vorsortierung |
 | `profil.md` | Dein Suchprofil in Worten: was passt, harte Kriterien, formale Fakten, schon beworben. Danach bewertet Claude. |
-| `mappe/stammdaten.json` | Lebenslauf, Kontaktdaten, Skills, Anhänge, **`fakten`** (das Einzige, was die KI über dich behaupten darf), eigene Schreibregeln. Bequemer im Browser: `http://localhost:8765/mappe/stammdaten` |
+| `mappe/stammdaten.json` | Lebenslauf, Kontaktdaten, Skills, Anhänge, **`fakten`** (das Einzige, was die KI über dich behaupten darf; je Eintrag ein Text oder `{"text": "…", "datum": "JJJJ-MM-TT"}`), eigene Schreibregeln. Bequemer im Browser: `http://localhost:8765/mappe/stammdaten` |
 
 Die Beispiele beschreiben eine erfundene Person („Max Mustermann“, Backend-Entwickler in Berlin).
 
@@ -202,13 +222,34 @@ schtasks /Create /SC ONLOGON /TN "Jobradar Server" /TR "powershell -NoProfile -W
 
 (`start.ps1` öffnet dabei jedes Mal den Browser. Wer das nicht will, ruft stattdessen `.venv\Scripts\python.exe server.py` auf.)
 
+### Seltener laufen lassen (Beobachtungsmodus)
+
+Mit `modus = "beobachten"` genügt ein Lauf pro Woche. `jobradar.py fetch` schaut dann von selbst acht statt drei Tage
+zurück (`tage_beobachten` in `config.toml`). Die Planung stellst du einmal um:
+
+1. **Claude-Desktop-App:** die geplante Aufgabe von täglich auf wöchentlich stellen, z. B. montags 8:00. Der Auftrag bleibt gleich.
+2. **Windows-Aufgabenplanung:** die tägliche Aufgabe löschen und wöchentlich neu anlegen:
+
+   ```powershell
+   schtasks /Delete /TN "Jobradar taeglich" /F
+   schtasks /Create /SC WEEKLY /D MON /ST 08:00 /TN "Jobradar woechentlich" /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\Pfad\zu\jobradar\taeglich.ps1\""
+   ```
+
+   macOS/Linux per cron, montags um 8: `0 8 * * 1 /pfad/zu/jobradar/taeglich.sh`
+3. **Von Hand**, wann immer du neugierig bist: „Mach den Jobradar-Lauf für heute.“
+
+Der Modus wirkt ab dem nächsten Lauf. Sofort sichtbar wird er mit `python jobradar.py render` oder einem Neustart des Servers.
+Sehr gefragte Suchbegriffe liefern je Abfrage höchstens 25 bis 50 Anzeigen. Bei wöchentlichem Lauf kann deshalb einmal
+etwas durchrutschen. Wer das nicht will, lässt den Lauf täglich: Er ist im Beobachtungsmodus deutlich sparsamer,
+weil kaum Anzeigen geöffnet und keine Anschreiben geschrieben werden.
+
 Nur sammeln, ohne Claude: `python jobradar.py fetch` schreibt die vorsortierten Kandidaten nach `data/kandidaten/`.
 Die Übersicht zeigt aber nur, was in `data/bewertungen/` steht. Das Format steht in `TAGESLAUF.md`, Schritt 5.
 
 ## Bewerbungsmappe
 
 `http://localhost:8765/mappe`, siehe auch [mappe/LIESMICH.md](mappe/LIESMICH.md).
-Für Stellen mit Passung ≥ 4 schreibt der tägliche Lauf selbst einen Entwurf. Der Knopf „Neu entwerfen lassen“ ruft
+Für Stellen mit Passung ≥ 4 schreibt der tägliche Lauf selbst einen Entwurf (nicht im Beobachtungsmodus). Der Knopf „Neu entwerfen lassen“ ruft
 das `claude`-CLI direkt auf (`mappe.py entwurf`). Ist es nicht angemeldet, landet der Auftrag in einer Warteschlange,
 die der nächste tägliche Lauf abarbeitet. Die Schreibregeln stehen in `mappe/ANLEITUNG.md`. `mappe.py pdf` prüft Länge
 (Anschreiben 1 Seite, Lebenslauf max. 2) und verbotene Floskeln. **Abgeschickt wird nie etwas automatisch.**
@@ -217,7 +258,8 @@ die der nächste tägliche Lauf abarbeitet. Die Schreibregeln stehen in `mappe/A
 
 Alles läuft über dein **Claude-Abo** (Pro/Max) über Claude Code bzw. die Desktop-App, ein API-Schlüssel ist nicht nötig.
 Ein täglicher Lauf mit Websuche und ein paar Anschreiben verbraucht spürbar Kontingent. Bei Pro kann das Limit knapp werden,
-dann den Lauf seltener planen oder in `config.toml` → `[ki] modell = "sonnet"` setzen. Die Jobquellen selbst sind kostenlos.
+dann den Lauf seltener planen oder in `config.toml` → `[ki] modell = "sonnet"` setzen. Im Beobachtungsmodus
+mit einem Lauf pro Woche bleibt der Verbrauch klein. Die Jobquellen selbst sind kostenlos.
 
 **Kostenzähler:** Jeder Aufruf, den der Jobradar selbst startet (Einrichtung, „Neu entwerfen lassen“, erster Lauf,
 `taeglich.ps1` / `taeglich.sh`), landet mit Betrag und Tokens in `data/kosten.jsonl`. Der Betrag ist das, was Claude Code

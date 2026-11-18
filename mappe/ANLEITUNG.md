@@ -5,7 +5,9 @@ Alles andere (HTML, PDF) erzeugt `mappe.py` selbst. Ändere keine anderen Dateie
 
 ## Lesen (vollständig)
 1. `stammdaten.json` – Lebenslauf der Person, unter `fakten` alles, was belegt ist, unter `schreibregeln`
-   persönliche Zusatzregeln. **Nur diese Fakten verwenden.**
+   persönliche Zusatzregeln. **Nur diese Fakten verwenden.** Ein Fakt ist entweder ein Text oder
+   `{"text": "…", "datum": "JJJJ-MM-TT"}`; beides gilt gleich, das Datum sagt nur, wann es war
+   (jüngere Erfolge sind meist die besseren Belege). Felder, die mit `_` beginnen, sind Verwaltung: ignorieren.
 2. `../profil.md` – Suchprofil: Wohnort, Gehaltswunsch, Kriterien.
 3. `bewerbungen/<id>/stelle.json` – die Stelle mit `anzeige_text`, `anrede` (Du/Sie), `kontakt`, `adresse`, `haken`.
 4. Die Anzeige an der Quelle (`url`, WebFetch), wenn `anzeige_text` nur eine Zusammenfassung ist oder fehlt.

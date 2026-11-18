@@ -18,7 +18,7 @@ const HILFE = {
   skills: 'Links die Bezeichnung, rechts der Text. Im Lebenslauf erscheinen die ersten vier Zeilen.',
   sprachen: 'Eine Sprache je Zeile.',
   anhaenge: 'Zeugnisse als PDF in den Ordner mappe/anhaenge/ legen und hier eintragen, z. B. anhaenge/Arbeitszeugnis.pdf.',
-  fakten: 'Nur was hier steht, darf in einem Anschreiben über dich behauptet werden. Halte auch neue Erfolge gleich fest, mit Zahl und Ergebnis: Dann sind sie da, wenn du sie das nächste Mal brauchst.',
+  fakten: 'Nur was hier steht, darf in einem Anschreiben über dich behauptet werden. Halte auch neue Erfolge gleich fest, mit Zahl und Ergebnis: Dann sind sie da, wenn du sie das nächste Mal brauchst. Das Datum ist freiwillig.',
   schreibregeln: 'Dein Ton in eigenen Regeln, eine je Zeile. Sie gelten für jeden Entwurf.',
   verbotene_formulierungen: 'Kommt eines dieser Wörter in einem Entwurf vor, meldet es der PDF-Bau.' };
 const NEU = { berufserfahrung: { id: '', zeit: '', titel: '', firma: '', text: '' }, ausbildung: { id: '', zeit: '', titel: '', firma: '', text: '' },
@@ -50,10 +50,10 @@ function objekt(o, box, o2 = {}) {
   }
   box.append(r);
 }
-function werkzeug(arr, i, male) {
+function werkzeug(arr, i, male, istLeer) {
   const w = document.createElement('div'); w.className = 'werkzeug';
   for (const [sym, name, f] of [['hoch', 'nach oben', () => i > 0 && arr.splice(i - 1, 0, arr.splice(i, 1)[0])], ['runter', 'nach unten', () => i < arr.length - 1 && arr.splice(i + 1, 0, arr.splice(i, 1)[0])],
-    ['korb', 'entfernen', () => { const x = arr[i], leer = !Object.values(Array.isArray(x) || typeof x === 'object' ? x : [x]).some(v => typeof v === 'string' && v.trim() && v !== 'anhaenge/'); if (leer || confirm('Diesen Eintrag entfernen?')) arr.splice(i, 1); }]]) {
+    ['korb', 'entfernen', () => { const x = arr[i], leer = istLeer ? istLeer(x) : !Object.values(Array.isArray(x) || typeof x === 'object' ? x : [x]).some(v => typeof v === 'string' && v.trim() && v !== 'anhaenge/'); if (leer || confirm('Diesen Eintrag entfernen?')) arr.splice(i, 1); }]]) {
     const b = document.createElement('button'); b.className = 'knopf mini still' + (sym === 'korb' ? ' gefahr' : ''); b.innerHTML = icon(sym); b.title = name; b.setAttribute('aria-label', 'Eintrag ' + name);
     if ((sym === 'hoch' && i === 0) || (sym === 'runter' && i === arr.length - 1)) b.disabled = true;
     b.onclick = () => { f(); geaendert(); male(); }; w.append(b);
@@ -82,6 +82,31 @@ function liste(arr, box, name) {
   };
   male();
 }
+// Fakten & Erfolge: neuer Eintrag oben, je Eintrag ein freiwilliges Datum. Gespeichert wird ein Text
+// oder {text, datum}; das Aufräumen (leere Einträge, Text ohne Datum) macht mappe.py beim Speichern.
+const HEUTE = (() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); })();
+function faktenListe(arr, box) {
+  arr.forEach((f, i) => { if (!f || typeof f !== 'object') arr[i] = { text: String(f ?? ''), datum: '' }; });
+  const neu = document.createElement('button'); neu.className = 'knopf'; neu.style.marginBottom = '10px'; neu.innerHTML = icon('plus') + 'Erfolg festhalten';
+  const inner = document.createElement('div'); box.append(neu, inner);
+  const male = () => {
+    inner.innerHTML = '';
+    arr.forEach((x, i) => {
+      const g = document.createElement('div'); g.className = 'posten einzeilig fakt';
+      const d = document.createElement('input'); d.type = 'date'; d.max = HEUTE; d.value = /^\d{4}-\d{2}-\d{2}$/.test(x.datum || '') ? x.datum : '';
+      d.title = 'Wann war das? (freiwillig)'; d.setAttribute('aria-label', 'Datum (freiwillig)'); d.classList.toggle('leer', !d.value); d.oninput = () => { x.datum = d.value; d.classList.toggle('leer', !d.value); geaendert(); };
+      const t = feld(x.text, v => x.text = v, { lang: true, zeilen: 1, name: 'Fakt oder Erfolg', platzhalter: 'Was ist dir gelungen? Mit Zahl und Ergebnis.' });
+      t.rows = 1; const hoehe = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };  // wächst mit dem Text
+      t.addEventListener('input', hoehe);
+      g.append(t, d, werkzeug(arr, i, male, f => !String(f.text || '').trim()));
+      inner.append(g); hoehe();
+    });
+    if (!arr.length) inner.insertAdjacentHTML('beforeend', '<p class="zaehler" style="margin:0 0 8px">Noch nichts eingetragen.</p>');
+    zaehle();
+  };
+  neu.onclick = () => { arr.unshift({ text: '', datum: HEUTE }); geaendert(); male(); inner.querySelector('textarea')?.focus(); };
+  male();
+}
 function zaehle() { document.querySelectorAll('#nav [data-zahl]').forEach(z => { z.textContent = (daten[z.dataset.zahl] || []).length; }); }
 function baue() {
   const box = $('form'), nav = $('nav'); box.innerHTML = ''; nav.innerHTML = '';
@@ -89,12 +114,13 @@ function baue() {
     if (k.startsWith('_')) continue;
     const v = daten[k], g = document.createElement('section'); g.className = 'karte'; g.id = k;
     g.innerHTML = `<h2>${esc(NAMEN[k] || k)}</h2>` + (HILFE[k] ? `<p class="zaehler" style="margin:-4px 0 12px">${esc(HILFE[k])}</p>` : '');
-    if (Array.isArray(v)) liste(v, g, k);
+    box.append(g);  // erst einhängen, dann füllen: die Faktenfelder messen ihre Höhe
+    if (k === 'fakten' && Array.isArray(v)) faktenListe(v, g);
+    else if (Array.isArray(v)) liste(v, g, k);
     else if (v && typeof v === 'object') {
       if (k === 'person' && v.foto) { const img = document.createElement('img'); img.className = 'foto-vorschau'; img.alt = ''; img.src = '/mappe/foto.' + v.foto.split('.').pop(); img.onerror = () => img.remove(); g.append(img); }
       objekt(v, g);
     } else g.append(feld(v, x => daten[k] = x, { lang: k === 'sprachen', zeilen: 3, name: NAMEN[k] }));
-    box.append(g);
     nav.insertAdjacentHTML('beforeend', `<a href="#${k}">${esc(NAMEN[k] || k)}${Array.isArray(v) ? `<span class="zahl" data-zahl="${k}"></span>` : ''}</a>`);
   }
   zaehle();
