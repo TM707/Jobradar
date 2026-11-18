@@ -13,6 +13,63 @@ Ein kleines, lokales Werkzeug für die Jobsuche:
 
 Alles läuft auf deinem Rechner (`http://localhost:8765`). Es gibt keinen Server im Netz und keine Datenbank, nur JSON-Dateien.
 
+![Tagesübersicht des Jobradars](docs/screenshots/tagesuebersicht.png)
+
+## Funktionen
+
+Alle Bilder zeigen erfundene Beispieldaten („Max Mustermann“). Du bekommst sie mit `python tools/demo_daten.py` auf den eigenen Rechner.
+
+### Jeden Morgen: was heute zählt
+
+- **Tagesübersicht** mit einem Fazit in zwei Sätzen und den Zahlen des Tages. Die Tagesleiste zeigt je Treffer einen Punkt,
+  mit den Pfeiltasten blätterst du durch die Tage.
+- **Passung 1–5** als Zahl mit Balken. Dazu auf einen Blick: Arbeitsmodell, Gehalt, Frist mit Countdown, Muss-Kriterien,
+  was für die Stelle spricht und wo der Haken ist.
+- **Deine nächsten Schritte**: Der Jobradar sagt von sich aus, was ansteht. Ein Gespräch in zwei Tagen, eine Frist, die abläuft,
+  ein Entwurf, der auf dich wartet, eine Bewerbung, bei der sich Nachfragen lohnt.
+- **Merken, Beworben, Passt nicht** mit einem Klick, jede Markierung lässt sich rückgängig machen.
+  Aus „Passt nicht“ lernt der nächste Lauf.
+- **Dein Stand**: wie viele Anzeigen für dich gesichtet wurden und wie weit du gekommen bist.
+
+### Bewerbungen im Blick
+
+![Bewerbungen mit Verlauf](docs/screenshots/bewerbungen.png)
+
+Jede Bewerbung zeigt ihren Verlauf (Beworben, Gespräch, Angebot). Die Ausschreibung wird beim Klick auf „Beworben“
+als PDF und Text gesichert, damit du sie vor dem Gespräch noch hast, auch wenn die Firma sie längst gelöscht hat.
+
+### Bewerbungsmappe
+
+![Mappen-Übersicht](docs/screenshots/mappen.png)
+
+Für starke Treffer liegt der Entwurf schon bereit. Der Stand jeder Mappe ist farbig markiert (Entwurf, Geprüft, Beworben),
+die PDFs lädst du direkt aus der Liste.
+
+![Mappe bearbeiten mit Vorschau](docs/screenshots/mappe-editor.png)
+
+- **Links schreiben, rechts sehen:** Die Vorschau zeigt das fertige Blatt beim Tippen.
+- **„So wurde zugeschnitten“** erklärt, worauf der Entwurf zielt und welche Lücke offen benannt ist.
+- **Länge im Griff:** Eine Messlatte zeigt, ob das Anschreiben im Zielbereich liegt. Der PDF-Bau prüft Seitenzahl
+  (Anschreiben 1 Seite, Lebenslauf höchstens 2) und verbotene Floskeln.
+- **Lebenslauf je Stelle:** Einträge ausblenden oder umformulieren, ohne die Stammdaten anzufassen.
+- **Speichern mit Strg/⌘+S.** Ungespeicherte Änderungen sind markiert, beim Verlassen der Seite wird gewarnt.
+
+### Stammdaten
+
+![Stammdaten](docs/screenshots/stammdaten.png)
+
+Dein Lebenslauf an einer Stelle, mit Sprungmarken für jeden Abschnitt. Unter **Fakten & Erfolge** steht, was über dich
+behauptet werden darf, und nichts anderes landet in einem Anschreiben. Trag neue Erfolge ein, sobald sie passieren.
+So ist alles da, wenn du dich in ein paar Jahren wieder umsiehst.
+
+### Hell, dunkel, schmal
+
+| Dunkelmodus (folgt dem System) | Schmales Fenster |
+|---|---|
+| ![Tagesübersicht im Dunkelmodus](docs/screenshots/tagesuebersicht-dunkel.png) | <img src="docs/screenshots/schmal.png" alt="Tagesübersicht in einem schmalen Fenster" width="300"> |
+
+## Aufbau
+
 ```
 jobradar.py        Stellen sammeln (fetch) und Übersicht bauen (render)
 server.py          lokaler Webserver, Markierungen, Weiche zur Mappe
@@ -22,7 +79,11 @@ template.html      Oberfläche des Jobradars
 TAGESLAUF.md       Anleitung für den täglichen Claude-Lauf
 config.example.toml, profil.example.md   Vorlagen für deine Einstellungen
 mappe/             Bewerbungsmappe (mappe.py, Vorlagen, Schreibregeln in ANLEITUNG.md)
+mappe/vorlagen/    ui.css und ui.js: gemeinsames Aussehen und Symbole für Jobradar und Mappe
+tools/             demo_daten.py (Beispieldaten), screenshots.py (Bilder für diese README)
 ```
+
+Die Oberfläche ist reines HTML, CSS und JavaScript ohne Build-Schritt und ohne Fremdbibliotheken.
 
 ## Voraussetzungen
 
@@ -64,10 +125,14 @@ Leer lassen = Lebenslauf ohne Foto. **Anhänge** (Zeugnisse) als PDF nach `mappe
 **Ausprobieren ohne echte Daten:**
 
 ```bash
-.venv/bin/python mappe/mappe.py demo          # Windows: .venv\Scripts\python.exe mappe\mappe.py demo
+.venv/bin/python tools/demo_daten.py          # Windows: .venv\Scripts\python.exe tools\demo_daten.py
 ```
 
-baut eine Beispiel-Mappe; sie erscheint unter `http://localhost:8765/mappe`.
+legt sieben erfundene Bewertungstage, Markierungen, Bewerbungen und drei Mappen mit PDFs an (ohne KI, ohne Netz).
+Die Übersicht wird dabei gleich neu gebaut, im Browser einfach neu laden.
+`tools/demo_daten.py --entfernen` räumt alles wieder weg. Liegen schon eigene Daten in `data/`, macht das Skript nichts.
+
+Nur eine einzelne Beispiel-Mappe: `.venv/bin/python mappe/mappe.py demo`, sie erscheint unter `http://localhost:8765/mappe`.
 
 **Schrift:** Das Layout nutzt *Poppins*. Die Schrift liegt in `mappe/vorlagen/fonts/` (SIL Open Font License) und wird
 automatisch eingebunden, eine Installation ist nicht nötig. Fehlt sie, wird auf Segoe UI / Helvetica / Arial ausgewichen.

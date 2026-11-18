@@ -390,9 +390,9 @@ def liste():
         stand = "läuft" if st.get("laeuft") else (u.get("stand") or ("fehler" if st.get("fehler") else "vorbereitet"))
         if jobradar_markierung(d.name) == "beworben":
             stand = "beworben"
-        out[d.name] = {"stand": stand, "firma": s.get("firma"), "titel": s.get("titel"),
-                       "pdf_lebenslauf": f"/mappe/{d.name}/pdf/{n['lebenslauf']}" if (d / n["lebenslauf"]).exists() else None,
-                       "pdf_anschreiben": f"/mappe/{d.name}/pdf/{n['anschreiben']}" if (d / n["anschreiben"]).exists() else None}
+        pdf = {k: f"/mappe/{d.name}/pdf/{urllib.parse.quote(f)}" if (d / f).exists() else None for k, f in n.items()}
+        out[d.name] = {"stand": stand, "firma": s.get("firma"), "titel": s.get("titel"), "pdf_stand": st.get("pdf_stand"),
+                       "pdf_lebenslauf": pdf["lebenslauf"], "pdf_anschreiben": pdf["anschreiben"], "pdf_komplett": pdf["komplett"]}
     return out
 
 
@@ -506,7 +506,7 @@ def handle(h):
             return antwort(h, 200, (VORL / "stammdaten.html").read_text(encoding="utf-8"))
         typen = {"css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "jpg": "image/jpeg",
                  "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "ttf": "font/ttf"}
-        if path in ("/mappe/stil.css", "/mappe/editor.js", "/mappe/ui.css"):
+        if path in ("/mappe/stil.css", "/mappe/editor.js", "/mappe/ui.css", "/mappe/ui.js"):
             f = VORL / path.rsplit("/", 1)[1]
             return antwort(h, 200, f.read_bytes(), typen[f.suffix[1:]])
         m = re.match(r"^/mappe/fonts/([\w.-]+\.ttf)$", path)

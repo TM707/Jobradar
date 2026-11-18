@@ -230,6 +230,9 @@ def render():
     payload = json.dumps({"tage": days, "bewerbungen": bew, "erzeugt": dt.datetime.now().strftime("%d.%m.%Y %H:%M"),
                           "port": port()}, ensure_ascii=False)
     tpl = (ROOT / "template.html").read_text(encoding="utf-8")
+    # Gemeinsames Aussehen und Symbole (auch von der Mappe genutzt) einbetten: index.html funktioniert so auch als Datei.
+    for marke, datei in (("/*__UI_CSS__*/", "ui.css"), ("/*__UI_JS__*/", "ui.js")):
+        tpl = tpl.replace(marke, (ROOT / "mappe" / "vorlagen" / datei).read_text(encoding="utf-8"))
     (WEB / "index.html").write_text(tpl.replace("/*__DATA__*/null", payload.replace("</", "<\\/")), encoding="utf-8")
     print(f"web/index.html mit {len(days)} Tagen geschrieben")
 

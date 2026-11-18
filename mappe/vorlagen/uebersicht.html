@@ -1,39 +1,62 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bewerbungsmappen</title><link rel="stylesheet" href="/mappe/ui.css"></head><body>
-<header><a href="/" class="klein">← Jobradar</a><h1>Bewerbungsmappen</h1><div class="spacer"></div><a class="knopf" href="/mappe/stammdaten">Stammdaten bearbeiten</a></header>
-<div class="liste">
- <div class="karte"><h2>Mappen</h2><div id="mappen" class="klein">Lade …</div></div>
- <div class="karte"><h2>Neue Anzeige, die nicht im Jobradar steht</h2>
-  <div class="zeile2"><span class="klein">Firma</span><input type="text" id="firma"></div>
-  <div class="zeile2"><span class="klein">Stelle</span><input type="text" id="titel"></div>
-  <div class="zeile2"><span class="klein">Link zur Anzeige</span><input type="text" id="url" placeholder="am besten die Karriereseite oder Personio"></div>
-  <div class="zeile2"><span class="klein">Anrede</span><select id="anrede"><option value="">wie in der Anzeige</option><option>Du</option><option>Sie</option></select></div>
-  <label>Anzeigentext (optional, hilft der KI, wenn die Seite nicht lesbar ist)</label><textarea id="text" rows="6"></textarea>
-  <div style="margin-top:10px" class="feldzeile"><button class="haupt" id="anlegen">Mappe anlegen und KI entwerfen lassen</button><span class="zaehler" id="meld"></span></div>
- </div>
-</div>
+<title>Mappen · Jobradar</title><link rel="stylesheet" href="/mappe/ui.css"></head><body>
+<header class="kopf" id="kopf"></header>
+<main class="seite schmal">
+ <div id="meld"></div>
+ <section class="karte" aria-labelledby="h_mappen"><h2 id="h_mappen">Bewerbungsmappen <span class="zahl" id="anzahl"></span></h2><div id="mappen" class="leise">Lade …</div></section>
+ <details class="karte aufklapp" id="neu">
+  <summary><i data-i="plus"></i>Anzeige hinzufügen, die nicht im Jobradar steht<span class="pfeil"><i data-i="runter"></i></span></summary>
+  <div class="raster2">
+   <div><label for="firma">Firma</label><input type="text" id="firma" autocomplete="off"></div>
+   <div><label for="titel">Stelle</label><input type="text" id="titel" autocomplete="off"></div>
+   <div><label for="url">Link zur Anzeige</label><input type="url" id="url" placeholder="am besten die Karriereseite des Arbeitgebers"></div>
+   <div><label for="anrede">Anrede</label><select id="anrede"><option value="">wie in der Anzeige</option><option>Du</option><option>Sie</option></select></div>
+  </div>
+  <label for="text">Anzeigentext (optional, hilft, wenn die Seite nicht lesbar ist)</label><textarea id="text" rows="6"></textarea>
+  <div class="feldzeile" style="margin-top:14px;flex-wrap:wrap">
+   <button class="knopf haupt" id="anlegen"><i data-i="funke"></i>Mappe anlegen und entwerfen lassen</button>
+   <span class="zaehler">Startet Claude über dein Abo, dauert zwei bis fünf Minuten.</span>
+  </div>
+ </details>
+</main>
+<script src="/mappe/ui.js"></script>
 <script>
+uiKopf('mappen');
 const $ = id => document.getElementById(id);
+const FOLGE = ['läuft', 'fehler', 'entwurf', 'geprüft', 'vorbereitet', 'beworben'];
 async function laden() {
-  const d = await (await fetch('/api/mappe/liste')).json();
-  const box = $('mappen'); box.innerHTML = '';
-  const ids = Object.keys(d);
-  if (!ids.length) { box.textContent = 'Noch keine Mappen. Im Jobradar bei einer Stelle auf „Bewerbung erstellen“ klicken.'; return; }
-  for (const id of ids) {
-    const m = d[id], row = document.createElement('div'); row.className = 'mappe karte';
-    row.innerHTML = `<div class="titel"><b></b><div class="klein"></div></div><span class="stand"></span>`;
-    row.querySelector('b').textContent = m.firma || id; row.querySelector('.klein').textContent = m.titel || '';
-    row.querySelector('.stand').textContent = m.stand;
-    const a = document.createElement('a'); a.className = 'knopf haupt'; a.href = '/mappe/' + id; a.textContent = 'Öffnen'; row.append(a);
-    for (const [k, n] of [['pdf_anschreiben', 'Anschreiben'], ['pdf_lebenslauf', 'Lebenslauf']]) if (m[k]) { const l = document.createElement('a'); l.className = 'knopf'; l.href = m[k]; l.textContent = '⬇ ' + n; row.append(l); }
-    box.append(row);
+  let d;
+  try { d = await (await fetch('/api/mappe/liste')).json(); }
+  catch (ex) { $('mappen').innerHTML = `<div class="hinweis fehler">${icon('warn')}<span>Die Mappen lassen sich gerade nicht laden. Läuft der Server noch?</span></div>`; return; }
+  const ids = Object.keys(d).sort((a, b) => FOLGE.indexOf(d[a].stand) - FOLGE.indexOf(d[b].stand) || (d[b].pdf_stand || '').localeCompare(d[a].pdf_stand || ''));
+  $('anzahl').textContent = ids.length || '';
+  if (!ids.length) {
+    $('mappen').innerHTML = `<div class="leer">${icon('mappe')}<b>Noch keine Mappe</b><p>Im Jobradar bei einer Stelle auf „Bewerbung erstellen“ klicken. Für starke Treffer legt der tägliche Lauf den Entwurf von selbst an.</p><a class="knopf" href="/">${icon('liste')}Zu den Stellen</a></div>`;
+    $('neu').open = true; return;
   }
+  $('mappen').className = '';
+  $('mappen').innerHTML = ids.map(id => {
+    const m = d[id], pdf = (k, name) => m[k] ? `<a class="knopf" href="${esc(m[k])}" title="${name} als PDF herunterladen">${icon('laden')}${name}</a>` : '';
+    return `<div class="mappe-zeile"><div class="titel"><b>${esc(m.firma || id)}</b><span class="leise">${esc(m.titel || '')}</span></div>
+      ${standPille(m.stand)}
+      <div class="knoepfe">${pdf('pdf_anschreiben', 'Anschreiben')}${pdf('pdf_lebenslauf', 'Lebenslauf')}${pdf('pdf_komplett', 'Komplett')}
+      <a class="knopf haupt" href="/mappe/${encodeURIComponent(id)}">Öffnen${icon('rechts')}</a></div></div>`;
+  }).join('');
+  if (ids.some(id => d[id].stand === 'läuft')) setTimeout(laden, 8000);
 }
 $('anlegen').onclick = async () => {
-  const body = { firma: $('firma').value, titel: $('titel').value, url: $('url').value, anrede: $('anrede').value, text: $('text').value };
-  const r = await fetch('/api/mappe/neu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const d = await r.json(); if (!r.ok) { $('meld').textContent = d.fehler || 'Fehler'; return; }
-  location.href = '/mappe/' + d.id;
+  $('meld').innerHTML = '';
+  const body = { firma: $('firma').value.trim(), titel: $('titel').value.trim(), url: $('url').value.trim(), anrede: $('anrede').value, text: $('text').value };
+  const fehlt = ['firma', 'titel'].filter(k => !body[k]);
+  for (const k of ['firma', 'titel']) $(k).setAttribute('aria-invalid', fehlt.includes(k));
+  if (fehlt.length) { $(fehlt[0]).focus(); toast('Bitte Firma und Stelle eintragen.', { art: 'fehler' }); return; }
+  $('anlegen').disabled = true;
+  try {
+    const r = await fetch('/api/mappe/neu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json(); if (!r.ok) { toast(d.fehler || 'Das hat nicht geklappt.', { art: 'fehler' }); return; }
+    location.href = '/mappe/' + d.id;
+  } catch (ex) { toast('Der Server antwortet nicht.', { art: 'fehler' }); }
+  finally { $('anlegen').disabled = false; }
 };
 laden();
 </script></body></html>

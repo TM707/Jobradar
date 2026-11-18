@@ -1,48 +1,64 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bewerbungsmappe</title><link rel="stylesheet" href="/mappe/ui.css"></head><body>
-<header>
- <a href="/mappe" class="klein">← Alle Mappen</a>
- <div><h1 id="kopf">…</h1><div class="klein" id="unterkopf"></div></div>
- <div class="spacer"></div>
- <select id="stand" title="Stand"><option value="entwurf">Entwurf</option><option value="geprüft">geprüft</option><option value="beworben">beworben</option></select>
- <button class="haupt" id="speichern">Speichern &amp; PDFs bauen</button>
-</header>
+<title>Bewerbungsmappe</title><link rel="stylesheet" href="/mappe/ui.css"></head><body class="breit">
+<header class="kopf" id="kopf"></header>
 <main class="zwei">
- <section>
-  <div id="meldungen"></div>
-  <div class="karte" id="downloads"><h2>PDFs</h2><div id="dl" class="klein">Noch keine PDFs.</div></div>
-  <div class="karte"><h2>KI-Entwurf</h2>
-   <div class="begruendung" id="begruendung"></div>
-   <label>Wünsche an die KI für den nächsten Entwurf (optional)</label>
-   <textarea id="notizen" placeholder="z. B. Projekt X stärker betonen, Schluss kürzer, Sie-Form"></textarea>
-   <div style="margin-top:8px" class="feldzeile"><button id="neu_entwurf">Neu entwerfen lassen</button><span class="zaehler" id="ki_status"></span></div>
+ <section aria-label="Unterlagen bearbeiten">
+  <nav class="sprung" aria-label="Abschnitte">
+   <a href="#s_pdfs">PDFs</a><a href="#s_anschreiben">Anschreiben</a><a href="#s_lebenslauf">Lebenslauf</a><a href="#s_anhaenge">Anhänge</a>
+   <a href="#s_formular">Formular</a><a href="#s_ki">Neu entwerfen</a><a href="#s_stelle">Stelle</a><a href="#s_vorschau">Vorschau</a>
+  </nav>
+  <div id="meldungen" aria-live="polite"></div>
+  <div class="ki-notiz" id="begruendung_box" hidden><i data-i="funke"></i><div><b>So wurde zugeschnitten</b><div class="begruendung" id="begruendung"></div></div></div>
+
+  <div class="karte" id="s_pdfs"><h2>PDFs</h2><div id="dl"></div></div>
+
+  <div class="karte" id="s_anschreiben"><h2>Anschreiben</h2>
+   <label for="empfaenger" style="margin-top:0">Empfänger</label><textarea id="empfaenger" rows="4"></textarea>
+   <label for="betreff">Betreff</label><input type="text" id="betreff">
+   <div class="raster2" style="grid-template-columns:2fr 1fr;align-items:end">
+    <div><label for="anrede">Anrede</label><input type="text" id="anrede"></div>
+    <div><label for="datum">Datum (leer = heute)</label><input type="text" id="datum"></div>
+   </div>
+   <div class="label" id="l_abs">Absätze</div>
+   <div class="messlatte" id="latte" aria-hidden="true"><span class="ziel" style="left:61.9%;width:16.7%"></span><span class="ist"></span></div>
+   <div class="zaehler" id="woerter" style="margin-bottom:8px"></div>
+   <div id="absaetze" role="group" aria-labelledby="l_abs"></div>
+   <button class="knopf" id="absatz_neu"><i data-i="plus"></i>Absatz</button>
+   <label for="gruss">Gruß</label><input type="text" id="gruss">
   </div>
-  <div class="karte"><h2>Anschreiben</h2>
-   <label>Empfänger</label><textarea id="empfaenger" rows="4"></textarea>
-   <label>Datum (leer = heute)</label><input type="text" id="datum">
-   <label>Betreff</label><input type="text" id="betreff">
-   <label>Anrede</label><input type="text" id="anrede">
-   <label>Absätze <span class="zaehler" id="woerter"></span></label><div id="absaetze"></div>
-   <button id="absatz_neu">+ Absatz</button>
-   <label>Gruß</label><input type="text" id="gruss">
-  </div>
-  <div class="karte"><h2>Lebenslauf</h2>
-   <label>Untertitel unter dem Namen</label><input type="text" id="untertitel">
+
+  <div class="karte" id="s_lebenslauf"><h2>Lebenslauf für diese Stelle</h2>
+   <label for="untertitel" style="margin-top:0">Untertitel unter dem Namen</label><input type="text" id="untertitel">
+   <p class="zaehler" style="margin-top:12px">Leere Felder übernehmen den Text aus den <a href="/mappe/stammdaten">Stammdaten</a>. Mit dem Auge blendest du einen Eintrag für diese Bewerbung aus.</p>
    <div id="eintraege"></div>
-   <label>Skills (leer = Stammdaten)</label><div id="skills"></div>
+   <div class="gruppe-titel">Skills (leer = Stammdaten)</div><div id="skills"></div>
   </div>
-  <div class="karte"><h2>Anhänge im Gesamt-PDF</h2><div id="anhaenge"></div></div>
-  <div class="karte"><h2>Bewerbungsformular</h2>
-   <div class="zeile2"><span class="klein">Gehaltswunsch</span><div class="feldzeile"><input type="text" id="f_gehalt"><button data-kopie="f_gehalt">⧉</button></div></div>
-   <div class="zeile2"><span class="klein">Verfügbar ab</span><div class="feldzeile"><input type="text" id="f_verfuegbar_ab"><button data-kopie="f_verfuegbar_ab">⧉</button></div></div>
-   <div class="zeile2"><span class="klein">Berufserfahrung</span><div class="feldzeile"><input type="text" id="f_erfahrung"><button data-kopie="f_erfahrung">⧉</button></div></div>
-   <label>Hinweise zum Bewerbungsweg</label><textarea id="f_hinweise" rows="2"></textarea>
+
+  <div class="karte" id="s_anhaenge"><h2>Anhänge im Gesamt-PDF</h2><div id="anhaenge"></div></div>
+
+  <div class="karte" id="s_formular"><h2>Für das Bewerbungsformular</h2>
+   <div class="zeile2"><label for="f_gehalt" style="margin:0">Gehaltswunsch</label><div class="feldzeile"><input type="text" id="f_gehalt"><button class="knopf nur-icon" data-kopie="f_gehalt" aria-label="Gehaltswunsch kopieren" title="Kopieren"><i data-i="kopie"></i></button></div></div>
+   <div class="zeile2"><label for="f_verfuegbar_ab" style="margin:0">Verfügbar ab</label><div class="feldzeile"><input type="text" id="f_verfuegbar_ab"><button class="knopf nur-icon" data-kopie="f_verfuegbar_ab" aria-label="Verfügbarkeit kopieren" title="Kopieren"><i data-i="kopie"></i></button></div></div>
+   <div class="zeile2"><label for="f_erfahrung" style="margin:0">Berufserfahrung</label><div class="feldzeile"><input type="text" id="f_erfahrung"><button class="knopf nur-icon" data-kopie="f_erfahrung" aria-label="Berufserfahrung kopieren" title="Kopieren"><i data-i="kopie"></i></button></div></div>
+   <label for="f_hinweise">Hinweise zum Bewerbungsweg</label><textarea id="f_hinweise" rows="2"></textarea>
   </div>
-  <div class="karte"><details><summary>Anzeige</summary><div class="begruendung" id="anzeige"></div></details></div>
+
+  <div class="karte" id="s_ki"><h2><i data-i="funke"></i>Neu entwerfen lassen</h2>
+   <label for="notizen" style="margin-top:0">Deine Wünsche für den nächsten Entwurf (optional)</label>
+   <textarea id="notizen" placeholder="z. B. Projekt X stärker betonen, Schluss kürzer, Sie-Form"></textarea>
+   <div class="feldzeile" style="margin-top:10px;flex-wrap:wrap"><button class="knopf" id="neu_entwurf"><i data-i="funke"></i>Neu entwerfen lassen</button><span class="zaehler" id="ki_status"></span></div>
+   <p class="zaehler" style="margin-top:8px">Deine Fassung bleibt die Grundlage. Startet Claude über dein Abo und dauert zwei bis fünf Minuten.</p>
+  </div>
+
+  <details class="karte aufklapp" id="s_stelle"><summary>Stelle und Anzeige<span class="pfeil"><i data-i="runter"></i></span></summary><div id="stelle"></div></details>
  </section>
- <section class="vorschau">
-  <div class="reiter"><button id="r_a" class="an">Anschreiben</button><button id="r_l">Lebenslauf</button><span class="zaehler" id="vorschau_info" style="align-self:center">Vorschau aktualisiert sich beim Tippen</span></div>
-  <iframe id="rahmen" title="Vorschau"></iframe>
+ <section class="vorschau" id="s_vorschau" aria-label="Vorschau">
+  <div class="vorschau-kopf">
+   <div class="reiter" role="group" aria-label="Dokument"><button id="r_a" aria-pressed="true">Anschreiben</button><button id="r_l" aria-pressed="false">Lebenslauf</button></div>
+   <span class="zaehler" id="vorschau_info">Die Vorschau folgt beim Tippen</span>
+  </div>
+  <iframe id="rahmen" title="Vorschau des Dokuments"></iframe>
  </section>
 </main>
+<script src="/mappe/ui.js"></script>
 <script src="/mappe/editor.js"></script></body></html>

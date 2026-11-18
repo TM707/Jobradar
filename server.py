@@ -137,9 +137,8 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     utf8_ausgabe()
     einrichten()
-    if not (ROOT / "web" / "index.html").exists():
-        import jobradar
-        jobradar.render()
+    import jobradar
+    jobradar.render()  # bei jedem Start neu bauen, damit Änderungen an Vorlage und Daten sofort sichtbar sind
     p = port()
     srv = ThreadingHTTPServer(("127.0.0.1", p), H)
     print(f"Jobradar läuft: http://localhost:{p}/  (Mappe: http://localhost:{p}/mappe) – beenden mit Strg+C", flush=True)
