@@ -24,6 +24,7 @@ BILDER = [
     ("bewerbungen", "/#bew", 1280, 668, False),
     ("mappen", "/mappe", 1280, 520, False),
     ("mappe-editor", "/mappe/kranich-pay-senior-backend", 1440, 940, False),
+    ("gespraech", "/mappe/blaupause-senior-python/gespraech", 1440, 1000, False),
     ("stammdaten", "/mappe/stammdaten", 1280, 860, False),
     ("einrichtung-unterlagen", "/start#1", 1280, 980, False),
     ("einrichtung-suche", "/start#4", 1280, 1150, False),

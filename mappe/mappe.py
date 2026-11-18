@@ -10,7 +10,7 @@ Befehle:
                                   (im Beobachtungsmodus nur, was per Knopf angestoßen wurde)
   mappe.py demo                   Beispiel-Mappe aus mappe/beispiel/ anlegen und PDFs bauen (zum Ausprobieren)
 
-Web (über server.py): /mappe, /mappe/<id>, /mappe/stammdaten, /api/mappe/…
+Web (über server.py): /mappe, /mappe/<id>, /mappe/<id>/gespraech, /mappe/stammdaten, /api/mappe/…
 """
 import datetime as dt
 import html
@@ -410,8 +410,196 @@ def liste():
             stand = "beworben"
         pdf = {k: f"/mappe/{d.name}/pdf/{urllib.parse.quote(f)}" if (d / f).exists() else None for k, f in n.items()}
         out[d.name] = {"stand": stand, "firma": s.get("firma"), "titel": s.get("titel"), "pdf_stand": st.get("pdf_stand"),
-                       "pdf_lebenslauf": pdf["lebenslauf"], "pdf_anschreiben": pdf["anschreiben"], "pdf_komplett": pdf["komplett"]}
+                       "pdf_lebenslauf": pdf["lebenslauf"], "pdf_anschreiben": pdf["anschreiben"], "pdf_komplett": pdf["komplett"],
+                       "gespraech": (d / "gespraech.json").exists()}
     return out
+
+
+# --------------------------------------------------------------------------- Gesprächsvorbereitung
+# Stellt zusammen, was schon da ist (Anzeige, Bewertung, Anschreiben, Fakten). Eigene Notizen liegen in
+# bewerbungen/<id>/gespraech.json. Hier wird keine KI aufgerufen; der tägliche Lauf darf Fragen vorschlagen (TAGESLAUF.md).
+GESPRAECH_RE = re.compile(r"gespräch|gespraech|interview|termin|einladung|kennenlernen", re.I)
+WORT_RE = re.compile(r"[0-9A-Za-zÄÖÜäöüß]+")
+# Wörter, die in fast jeder Anzeige stehen und deshalb nichts über die Passung sagen
+FUELLWOERTER = set("""aber alle allem allen aller alles als also auch auf aus außer bei beim bereich bieten bis bist bringen bringst
+    bringt dabei damit danach dann das dass dein deine deinem deinen deiner dem den denn der des die dies diese diesem diesen
+    dieser dort durch ein eine einem einen einer eines erfahrung erfahrungen euch euer eure für gegen gern gerne gmbh haben hast hat
+    hier ihr ihre ihrem ihren ihrer immer ins ist jahr jahre jahren jede jedem jeden jeder kann kein keine keinen kenntnisse können
+    lust machen machst macht man mehr mehrere mehrjährige mehrmals mindestens mit nach nicht noch nur oder ohne pro sehr seit
+    sich sie sind sowie suchen sucht tag tage tagen team teams über und uns unser unsere unserem unseren unserer unter viel viele
+    vom von vor wenn werden wie wir wird wöchentlich woche wochen zum zur zwei drei vier fünf sechs sieben acht neun zehn
+    aufgaben profil stelle anzeige senior junior developer engineer entwickler entwicklerin entwicklung entwickelst entwickeln
+    arbeit arbeiten arbeitet innen wünschenswert vorteil idealerweise beispiel beispielanzeige fiktiv fiktive muster""".split())
+
+
+def gespraech(jid):
+    g = lies(ordner(jid) / "gespraech.json", {})
+    return g if isinstance(g, dict) else {}
+
+
+def gespraech_stempel(jid):
+    """Änderungszeit der Notizdatei. Damit merkt das Speichern, ob der tägliche Lauf inzwischen Vorschläge ergänzt hat."""
+    try:
+        return str((ordner(jid) / "gespraech.json").stat().st_mtime_ns)
+    except OSError:
+        return ""
+
+
+def bewerbung(jid):
+    """Eintrag aus data/bewerbungen.json (Stand, Datum), sonst die Markierung „beworben“ aus data/status.json."""
+    for b in lies(ROOT / "data" / "bewerbungen.json", []) or []:
+        if isinstance(b, dict) and str(b.get("id")) == jid:
+            return b
+    st = (lies(ROOT / "data" / "status.json", {}) or {}).get(jid) or {}
+    if st.get("s") == "beworben":
+        return {"id": jid, "firma": st.get("firma"), "stelle": st.get("titel"), "datum": str(st.get("t") or "")[:10],
+                "stand": "", "url": st.get("url")}
+    return None
+
+
+def stelle_fuer_gespraech(jid):
+    """Stelle aus der Mappe oder dem Jobradar; für Bewerbungen ohne beides genügen Firma und Titel aus bewerbungen.json."""
+    s = stelle(jid)
+    if s:
+        return s
+    b = bewerbung(jid)
+    return {"id": jid, "firma": b.get("firma"), "titel": b.get("stelle"), "url": b.get("url")} if b else None
+
+
+def termin_aus_stand(stand):
+    """„Erstgespräch am 20.11.“ -> „2026-11-20“. Ohne Jahr: das nächste passende Datum (wie in der Übersicht)."""
+    m = re.search(r"(\d{1,2})\.\s?(\d{1,2})\.(\d{4}|\d{2})?", stand or "")
+    if not m or not GESPRAECH_RE.search(stand):
+        return ""
+    heute = dt.date.today()
+    jahr = int(m.group(3)) + (2000 if m.group(3) and len(m.group(3)) == 2 else 0) if m.group(3) else heute.year
+    try:
+        d = dt.date(jahr, int(m.group(2)), int(m.group(1)))
+        if not m.group(3) and (d - heute).days < -180:
+            d = d.replace(year=jahr + 1)
+    except ValueError:
+        return ""
+    return d.isoformat()
+
+
+def anzeige(jid, s):
+    """Anzeigentext: aus der Stelle, sonst aus der gesicherten Ausschreibung (data/ausschreibungen/<id>/, siehe archiv.py)."""
+    aid = re.sub(r"[^\w.-]", "_", jid)[:40]
+    arch = ROOT / "data" / "ausschreibungen" / aid
+    info = lies(arch / "info.json", {}) or {}
+    dateien = {k: f"/ausschreibung/{aid}/{f}" for k, f in (("pdf", "ausschreibung.pdf"), ("text", "text.txt"),
+                                                           ("zusammenfassung", "zusammenfassung.txt")) if (arch / f).is_file()}
+    text, quelle = str((s or {}).get("anzeige_text") or "").strip(), "stelle"
+    if not text:
+        for f in ("zusammenfassung.txt", "text.txt"):
+            try:
+                text, quelle = (arch / f).read_text(encoding="utf-8", errors="replace").strip()[:12000], "archiv"
+            except OSError:
+                continue
+            if text:
+                break
+    return {"text": text, "quelle": quelle if text else "", "gesichert": str(info.get("gesichert") or "")[:10], "dateien": dateien}
+
+
+def _stamm_wort(w):
+    w = w.lower()
+    for endung in ("innen", "ern", "en", "er", "es", "e", "s", "n"):
+        if w.endswith(endung) and len(w) - len(endung) >= 4:
+            return w[:-len(endung)]
+    return w
+
+
+def _verwandt(a, b):
+    """Gleicher Wortstamm, gemeinsamer Anfang oder Anfang/Ende eines zusammengesetzten Worts (Tests ~ Testautomatisierung)."""
+    if a == b:
+        return True
+    if len(a) < 4 or len(b) < 4:
+        return False
+    kurz, lang = sorted((a, b), key=len)
+    gemeinsam = len(os.path.commonprefix([a, b]))
+    return lang.startswith(kurz) or (len(kurz) >= 6 and lang.endswith(kurz)) or gemeinsam >= max(5, round(len(kurz) * 0.7))
+
+
+def passende_fakten(fakten, text):
+    """Ordnet die Fakten aus den Stammdaten danach, wie viele ihrer Begriffe in der Anzeige vorkommen.
+    Reiner Wortvergleich ohne KI. Rückgabe: [{"text", "treffer": [Begriffe aus dem Fakt]}], beste zuerst."""
+    def begriffe(t):
+        return [(w, _stamm_wort(w)) for w in WORT_RE.findall(t or "")
+                if w.lower() not in FUELLWOERTER and (len(w) >= 4 or (len(w) >= 2 and w.isupper()) or w == "Go")]
+    anz = {st for _, st in begriffe(text)}
+    kurz = {w for w in WORT_RE.findall(text or "") if len(w) < 4}  # Go, SQL, CI: nur bei genau gleicher Schreibweise
+    out = []
+    for i, f in enumerate(x for x in fakten or [] if str(x).strip()):
+        treffer, gesehen = [], set()
+        for w, st in begriffe(str(f)):
+            passt = w in kurz if len(w) < 4 else any(_verwandt(st, a) for a in anz)
+            if passt and st not in gesehen:
+                gesehen.add(st)
+                treffer.append(w)
+        out.append({"text": str(f), "treffer": treffer, "_i": i})
+    out.sort(key=lambda x: (-len(x["treffer"]), x["_i"]))
+    return [{"text": x["text"], "treffer": x["treffer"]} for x in out]
+
+
+def gespraech_daten(jid):
+    s = stelle_fuer_gespraech(jid)
+    if not s:
+        return None
+    u = unterlagen(jid) or {}
+    b = bewerbung(jid) or {}
+    sd = stamm()
+    a = anzeige(jid, s)
+    n = dateinamen(jid)["anschreiben"]
+    vergleich = f'{a["text"]} {s.get("titel") or ""}'
+    return {"stelle": s, "bewerbung": b, "anzeige": a, "notizen": gespraech(jid), "stempel": gespraech_stempel(jid),
+            "mappe": (ordner(jid) / "stelle.json").exists(), "stand": u.get("stand") or "",
+            "anschreiben": u.get("anschreiben") or {}, "formular": u.get("formular") or {},
+            "anschreiben_pdf": f"/mappe/{jid}/pdf/{urllib.parse.quote(n)}" if (ordner(jid) / n).exists() else "",
+            "fakten": passende_fakten(sd.get("fakten"), vergleich), "person": (sd.get("person") or {}).get("name") or "",
+            "vorschlag": {"termin": termin_aus_stand(b.get("stand")),
+                          "partner": [{"name": k.get("name"), "rolle": k.get("rolle") or ""}
+                                      for k in [s.get("kontakt") or {}] if k.get("name")]}}
+
+
+def _kurz(x, n):
+    return str(x or "").strip()[:n]
+
+
+def gespraech_speichern(jid, d):
+    """Übernimmt nur bekannte Felder (mit Längengrenzen) und schreibt gespraech.json. Hat der tägliche Lauf seit dem
+    Laden der Seite Fragen vorgeschlagen, bleiben sie erhalten. Rückgabe: (gespeicherte Notizen, Zahl ergänzter Vorschläge)."""
+    t = d.get("termin") if isinstance(d.get("termin"), dict) else {}
+    datum = _kurz(t.get("datum"), 10)
+    uhrzeit = _kurz(t.get("uhrzeit"), 5)
+
+    def zeilen(key, felder, pflicht):
+        out = []
+        for x in (d.get(key) if isinstance(d.get(key), list) else [])[:40]:
+            if isinstance(x, dict):
+                z = {k: _kurz(x.get(k), n) for k, n in felder.items()}
+                if z[pflicht]:
+                    out.append(z)
+        return out
+    g = {"termin": {"datum": datum if re.fullmatch(r"\d{4}-\d{2}-\d{2}", datum) else "",
+                    "uhrzeit": uhrzeit if re.fullmatch(r"\d{2}:\d{2}", uhrzeit) else "", "ort": _kurz(t.get("ort"), 200)},
+         "partner": zeilen("partner", {"name": 120, "rolle": 120, "notiz": 600}, "name"),
+         "haken": zeilen("haken", {"haken": 300, "antwort": 2000, "quelle": 10}, "haken"),
+         "fragen_an_firma": [_kurz(x, 400) for x in (d.get("fragen_an_firma") if isinstance(d.get("fragen_an_firma"), list)
+                                                     else [])[:40] if _kurz(x, 400)],
+         "wahrscheinliche_fragen": zeilen("wahrscheinliche_fragen", {"frage": 400, "notiz": 2000, "quelle": 10, "bezug": 300},
+                                          "frage"),
+         "nachher": _kurz(d.get("nachher"), 8000), "geaendert": time.strftime("%Y-%m-%d %H:%M")}
+    ergaenzt = 0
+    if gespraech_stempel(jid) != str(d.get("stempel") or ""):
+        bekannt = {x["frage"] for x in g["wahrscheinliche_fragen"]}
+        for x in gespraech(jid).get("wahrscheinliche_fragen") or []:
+            if isinstance(x, dict) and x.get("quelle") == "ki" and _kurz(x.get("frage"), 400) not in bekannt | {""}:
+                g["wahrscheinliche_fragen"].append({"frage": _kurz(x.get("frage"), 400), "notiz": _kurz(x.get("notiz"), 2000),
+                                                    "quelle": "ki", "bezug": _kurz(x.get("bezug"), 300)})
+                ergaenzt += 1
+    schreib(ordner(jid) / "gespraech.json", g)
+    return g, ergaenzt
+
 
 
 # --------------------------------------------------------------------------- Web
@@ -519,6 +707,15 @@ def handle(h):
                     schreib(ordner(jid) / "unterlagen.json", u)
                 starte_entwurf_hintergrund(jid)
                 return h._json(200, {"ok": True})
+            if aktion == "gespraech":
+                if meth == "POST":
+                    d = body_json(h)
+                    if not isinstance(d, dict) or not stelle_fuer_gespraech(jid):
+                        return h._json(400, {"fehler": "Notizen unvollständig oder Bewerbung unbekannt"})
+                    g, ergaenzt = gespraech_speichern(jid, d)
+                    return h._json(200, {"ok": True, "notizen": g, "stempel": gespraech_stempel(jid), "ergaenzt": ergaenzt})
+                daten = gespraech_daten(jid)
+                return h._json(200, daten) if daten else h._json(404, {"fehler": "Diese Bewerbung kenne ich nicht."})
             return h._json(404, {"fehler": "unbekannt"})
         # Seiten
         if path in ("/mappe", "/mappe/index.html"):
@@ -527,7 +724,7 @@ def handle(h):
             return antwort(h, 200, (VORL / "stammdaten.html").read_text(encoding="utf-8"))
         typen = {"css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "jpg": "image/jpeg",
                  "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "ttf": "font/ttf"}
-        if path in ("/mappe/stil.css", "/mappe/editor.js", "/mappe/ui.css", "/mappe/ui.js"):
+        if path in ("/mappe/stil.css", "/mappe/editor.js", "/mappe/gespraech.js", "/mappe/ui.css", "/mappe/ui.js"):
             f = VORL / path.rsplit("/", 1)[1]
             return antwort(h, 200, f.read_bytes(), typen[f.suffix[1:]])
         m = re.match(r"^/mappe/fonts/([\w.-]+\.ttf)$", path)
@@ -538,6 +735,10 @@ def handle(h):
             if not fd:
                 return antwort(h, 404, "kein Foto", "text/plain; charset=utf-8")
             return antwort(h, 200, fd.read_bytes(), typen[fd.suffix[1:].lower()])
+        m = re.match(r"^/mappe/([a-z0-9-]+)/gespraech$", path)
+        if m:
+            ordner(m.group(1))
+            return antwort(h, 200, (VORL / "gespraech.html").read_text(encoding="utf-8"))
         m = re.match(r"^/mappe/([a-z0-9-]+)(?:/(vorschau|pdf)/([^/]+))?$", path)
         if m:
             jid, art, datei = m.group(1), m.group(2), urllib.parse.unquote(m.group(3) or "")

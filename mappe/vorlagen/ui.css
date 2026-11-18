@@ -186,7 +186,7 @@ details.aufklapp[open] > summary { margin-bottom:12px; }
 @media (max-width:1000px) { .zwei { grid-template-columns:minmax(0, 1fr); } .vorschau { position:static; } .vorschau iframe { height:80vh; } }
 @media (max-width:620px) { .gruende { grid-template-columns:1fr; } .kopf-innen, .seite, .zwei { padding-left:14px; padding-right:14px; } .hauptnav a span { display:none; } .hauptnav a[aria-current] span { display:inline; } .kopf-rechts .leise { display:none; }
   /* Schmal: Seiten mit eigenem Kopf (Editor, Stammdaten) scrollen den Kopf weg, Speichern bleibt als Knopf unten rechts erreichbar. */
-  .kopf:has(.seitenkopf) { position:static; } #speichern { position:fixed; right:14px; bottom:14px; z-index:30; box-shadow:0 6px 20px rgba(0,0,0,.25); padding:10px 16px; }
+  .kopf:has(.seitenkopf) { position:static; backdrop-filter:none; -webkit-backdrop-filter:none; } #speichern { position:fixed; right:14px; bottom:14px; z-index:30; box-shadow:0 6px 20px rgba(0,0,0,.25); padding:10px 16px; }
   #sicher { position:fixed; left:14px; bottom:22px; z-index:30; } .toasts { bottom:72px; } }
 
 /* ---------------------------------------------------------------- Mappe: Stammdaten */

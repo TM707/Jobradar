@@ -58,6 +58,20 @@ nächsten Jobwechsel mit dem neuen Zeugnis.
 Jede Bewerbung zeigt ihren Verlauf (Beworben, Gespräch, Angebot). Die Ausschreibung wird beim Klick auf „Beworben“
 als PDF und Text gesichert, damit du sie vor dem Gespräch noch hast, auch wenn die Firma sie längst gelöscht hat.
 
+### Gespräch vorbereiten
+
+![Gespräch vorbereiten](docs/screenshots/gespraech.png)
+
+Steht ein Gespräch an, führt der Schritt „Gespräch bei … in zwei Tagen“ direkt auf diese Seite. Sie kommt ohne KI aus.
+
+- **Alles an einem Ort:** die Anzeige (auch wenn sie längst offline ist), was für die Stelle spricht, die Haken,
+  dein abgeschicktes Anschreiben, Gehaltswunsch und Verfügbarkeit.
+- **„Das kannst du belegen“:** die Fakten aus deinen Stammdaten, sortiert nach Begriffen, die auch in der Anzeige stehen.
+- **Deine Notizen:** Termin, wer dir gegenübersitzt, deine Antwort auf jeden Haken, Fragen, mit denen du rechnest,
+  deine Fragen an die Firma. Nach dem Gespräch hältst du fest, was besprochen wurde.
+- **Spickzettel drucken:** eine A4-Seite. Die Schrift passt sich an, freier Platz wird zu Schreiblinien.
+- **Optional mit KI:** In der Woche vor dem Termin darf der tägliche Lauf Fragen vorschlagen, nur aus Anzeige und Fakten.
+
 ### Bewerbungsmappe
 
 ![Mappen-Übersicht](docs/screenshots/mappen.png)
@@ -188,7 +202,8 @@ beim Auswerten eine Attrappe (`tools/attrappe_einrichtung.json`) statt Claude.
 .venv/bin/python tools/demo_daten.py          # Windows: .venv\Scripts\python.exe tools\demo_daten.py
 ```
 
-legt sieben erfundene Bewertungstage, Markierungen, Bewerbungen und drei Mappen mit PDFs an (ohne KI, ohne Netz).
+legt sieben erfundene Bewertungstage, Markierungen, Bewerbungen, drei Mappen mit PDFs und Notizen für ein Gespräch an
+(ohne KI, ohne Netz).
 Die Übersicht wird dabei gleich neu gebaut, im Browser einfach neu laden.
 `tools/demo_daten.py --entfernen` räumt alles wieder weg. Liegen schon eigene Daten in `data/`, macht das Skript nichts.
 

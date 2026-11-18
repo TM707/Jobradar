@@ -13,6 +13,7 @@ uiKopf('mappen');
 $('kopf_unten').innerHTML = `<div class="seitenkopf">
   <div class="titelblock"><a class="zurueck" href="/mappe">${icon('links')}Alle Mappen</a><h1 id="kopf_titel">…</h1><div class="klein leise" id="unterkopf"></div></div>
   <span id="sicher" aria-live="polite"></span>
+  <a class="knopf" id="zum_gespraech" href="/mappe/${encodeURIComponent(jid)}/gespraech" title="Anzeige, Anschreiben und deine Notizen für das Gespräch auf einer Seite">${icon('gespraech')}<span>Gespräch vorbereiten</span></a>
   <div class="reiter" role="group" aria-label="Stand der Mappe" id="stand">${[['entwurf', 'Entwurf'], ['geprüft', 'Geprüft'], ['beworben', 'Beworben']].map(([v, n]) => `<button data-stand="${v}" aria-pressed="false">${n}</button>`).join('')}</div>
   <button class="knopf haupt" id="speichern" title="Strg/⌘ + S">${icon('haken')}<span>Speichern &amp; PDFs bauen</span></button></div>`;
 
